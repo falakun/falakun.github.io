@@ -20,8 +20,12 @@
   <link rel="modulepreload" href="js/app.js">
   <link rel="stylesheet" href="css/app.css">
 </head>
-<body data-mode="space">
+<body data-mode="space" data-gate="on">
   <canvas id="view" role="img" aria-label="Live view of space and the sky. Drag to turn, scroll or pinch to zoom, tap an object for its facts."></canvas>
+
+  <div id="gate" class="gate">
+    <button type="button" id="enter" class="kun"><span class="ar" lang="ar" dir="rtl">كُن فَيَكُونُ</span><span>Kun fayakūn</span></button>
+  </div>
 
   <div class="ui top-left">
     <span class="brand"><img src="icons/mark.svg" alt="" width="22" height="22">Ilm <b>Studio</b></span>

@@ -61,3 +61,9 @@ test('crawler files and the proprietary notice are in place', () => {
   assert.match(readFileSync(new URL('index.html', root), 'utf8'), /All rights reserved/);
   assert.match(readFileSync(new URL('index.html', root), 'utf8'), /noai/);
 });
+
+test('landing shows one button that opens the experience', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(html, /<body[^>]*data-gate="on"/);
+  assert.match(html, /id="enter"[^>]*>.*Kun fayakūn/s);
+});

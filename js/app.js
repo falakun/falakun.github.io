@@ -144,7 +144,7 @@ function resize() {
   canvas.width = Math.round(canvas.clientWidth * dpr); canvas.height = Math.round(canvas.clientHeight * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); S.bgKey = ''; S.dirty = true;
 }
-function label(text, x, y, color = '#c9d1f0') { ctx.font = '500 12px Inter, "Segoe UI", system-ui, sans-serif'; ctx.fillStyle = color; ctx.fillText(text, x + 7, y - 6); }
+function label(text, x, y, color = '#c9d1f0') { if (S.gated) return; ctx.font = '500 12px Inter, "Segoe UI", system-ui, sans-serif'; ctx.fillStyle = color; ctx.fillText(text, x + 7, y - 6); }
 /** Lit sphere: disc of radius r, lit side toward screen angle `ang`, `cz` the cosine of the phase angle. */
 function litDisc(x, y, r, ang, cz, lit, dark) {
   ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
@@ -831,6 +831,7 @@ function frame(now) {
   lastDraw = now; updateAstro(clock.t); S.picks = [];
   const { w, h } = size(); ctx.clearRect(0, 0, w, h);
   if (S.mode === 'space') drawSpace(); else drawSky();
+  if (S.gated) return;
   const text = stamp(new Date(clock.t), tz) + (clock.live ? '' : ' · simulated');
   ctx.font = '600 11px ui-monospace, "SF Mono", Menlo, Consolas, monospace';
   const tw = ctx.measureText(text).width; ctx.fillStyle = 'rgba(5,8,20,.66)'; ctx.fillRect(w - tw - 22, h - 30, tw + 14, 20); ctx.fillStyle = '#e8ecf8'; ctx.fillText(text, w - tw - 15, h - 16);
@@ -842,3 +843,14 @@ function frame(now) {
 renderLayers(); syncRate(); setMode('space');
 requestAnimationFrame(frame);
 loadAll();
+
+// ---------- landing ----------
+{
+  const gate = $('gate'), enter = $('enter');
+  S.gated = true; S.space.logS = STOPS.galaxy + 0.7; syncZoom(); S.dirty = true; // start just beyond the galaxy, then come in
+  enter.focus({ preventScroll: true });
+  enter.addEventListener('click', () => {
+    S.gated = false; document.body.removeAttribute('data-gate'); gate.classList.add('out');
+    flyTo(STOPS.galaxy); setTimeout(() => gate.remove(), 1000);
+  }, { once: true });
+}
