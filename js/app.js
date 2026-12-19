@@ -826,7 +826,7 @@ function zoomBy(d) {
 }
 canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoomBy(e.deltaY * 0.0015); }, { passive: false });
 addEventListener('keydown', (e) => {
-  if (e.target.closest?.('input, select, button, a, dialog')) return;
+  if (S.flightOpen || e.target.closest?.('input, select, button, a, dialog')) return;
   const st = { ArrowLeft: [-5, 0], ArrowRight: [5, 0], ArrowUp: [0, 5], ArrowDown: [0, -5] }[e.key];
   if (st) {
     if (S.mode === 'space') { S.space.yaw += st[0]; S.space.pitch = Math.max(-89, Math.min(89, S.space.pitch + st[1])); }
@@ -947,12 +947,23 @@ $('body').addEventListener('change', (e) => {
 });
 for (const id of ['blat', 'blon']) $(id).addEventListener('change', () => { S.bodyLat = Math.max(-90, Math.min(90, +$('blat').value || 0)); S.bodyLon = ((+$('blon').value || 0) % 360 + 540) % 360 - 180; S.bgKey = ''; renderLight(); S.dirty = true; });
 
+// ---------- flight (loaded when the Fly button is pressed) ----------
+$('fly-toggle').addEventListener('click', async (e) => {
+  const btn = e.currentTarget; btn.disabled = true;
+  try {
+    const m = await import('./flight/index.js');
+    S.flightOpen = true;
+    await m.open({ A, sat: { propagate, gstime }, sats: S.sats, loadStarlink, place: S.obsBody === 'Earth' ? placeInfo() : null, startMs: clock.t,
+      onClose: () => { S.flightOpen = false; S.dirty = true; btn.focus({ preventScroll: true }); } });
+  } catch (err) { S.flightOpen = false; console.error(err); } finally { btn.disabled = false; }
+});
+
 // ---------- loop ----------
 new ResizeObserver(resize).observe(canvas);
 let lastCare = 0, lastInfo = 0, lastDraw = 0;
 function frame(now) {
   requestAnimationFrame(frame);
-  if (document.hidden) return;
+  if (document.hidden || S.flightOpen) return;
   if (anim) { const p = Math.max(0, Math.min(1, (now - anim.t0) / anim.d)), q = p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2; S.space.logS = anim.from + (anim.to - anim.from) * q; if (p >= 1) { anim = null; syncZoom(); } S.dirty = true; }
   const due = !clock.paused && (clock.rate !== 1 ? now - lastDraw > 33 : now - lastDraw > 1000);
   if (!S.dirty && !due) return;
