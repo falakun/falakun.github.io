@@ -6,7 +6,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Ilm Studio</title>
-  <meta name="description" content="A live space from the Earth to the Milky Way. Watch navigation and Starlink satellites move around the Earth right now, in the browser.">
+  <meta name="description" content="Navigation and Starlink satellites around the Earth, live.">
   <meta name="robots" content="noai, noimageai">
   <meta name="theme-color" content="#070a1a" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#f5f6fb" media="(prefers-color-scheme: light)">
@@ -15,7 +15,7 @@
   <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta property="og:title" content="Ilm Studio">
-  <meta property="og:description" content="A live space from the Earth to the Milky Way.">
+  <meta property="og:description" content="Navigation and Starlink satellites around the Earth, live.">
   <meta property="og:image" content="https://ilm-studio.github.io/icons/social.png">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="modulepreload" href="js/app.js">
@@ -49,7 +49,8 @@
     .logo img { width: 30px; height: 30px; }
     .top-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border: 1px solid var(--line2); border-radius: 12px; color: var(--text); text-decoration: none; font-weight: 600; font-size: 15px; background: var(--panel); }
 
-    .hero { padding: clamp(32px, 6vw, 64px) 0 clamp(24px, 4vw, 40px); display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: clamp(24px, 4vw, 48px); align-items: center; }
+    .hero { padding: 18px 0 32px; max-width: 880px; margin: 0 auto; }
+    .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
     h1 { font-size: clamp(38px, 6.2vw, 64px); line-height: 1.05; margin: 0 0 18px; letter-spacing: -1.1px; }
     h1 span { background: linear-gradient(90deg, var(--gold), var(--sky)); -webkit-background-clip: text; background-clip: text; color: transparent; }
     .lead { color: var(--muted); font-size: clamp(17px, 2.1vw, 19.5px); max-width: 560px; margin: 0; }
@@ -60,14 +61,14 @@
 
     .stage { position: relative; border-radius: 26px; border: 1px solid var(--line2); background: radial-gradient(80% 80% at 50% 45%, #121a3e 0%, #05071a 75%);
       box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, .04); overflow: hidden; }
-    #globe { display: block; width: 100%; aspect-ratio: 1 / 1; max-height: 620px; touch-action: none; cursor: grab; }
+    #globe { display: block; width: 100%; aspect-ratio: 1 / 1; max-height: calc(100vh - 220px); min-height: 320px; touch-action: none; cursor: grab; }
     #globe:active { cursor: grabbing; }
     .seg { position: absolute; left: 14px; top: 14px; display: inline-flex; padding: 3px; gap: 2px; border-radius: 12px; background: rgba(6, 8, 22, .78); border: 1px solid #2b335c; }
     .seg button { min-height: 36px; padding: 0 12px; border: 0; border-radius: 9px; background: transparent; color: #c8cff0; font: 600 13px/1 inherit; font-family: inherit; cursor: pointer; }
     .seg button[aria-pressed="true"] { background: #2b335c; color: #fff; }
     .tip { position: absolute; pointer-events: none; padding: 7px 10px; border-radius: 9px; background: rgba(6, 8, 22, .9); border: 1px solid #2b335c; color: #ecefff; font-size: 13px; white-space: nowrap; }
     .legend { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
-    .sat { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); font-size: 14px; cursor: pointer; }
+    .sat { white-space: nowrap; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); font-size: 14px; cursor: pointer; }
     .sat input { margin: 0; accent-color: var(--gold); width: 16px; height: 16px; }
     .sat i { width: 9px; height: 9px; border-radius: 50%; }
     .sat b { font: 600 12.5px ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: var(--muted); }
@@ -88,28 +89,18 @@
     footer { border-top: 1px solid var(--line); padding-top: 22px; padding-bottom: max(40px, calc(20px + env(safe-area-inset-bottom))); color: var(--muted); font-size: 13.5px; }
     footer p { margin: 0 0 8px; }
 
-    @media (max-width: 980px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } .hero { grid-template-columns: 1fr; } }
-    @media (max-width: 680px) { .cards, .balance { grid-template-columns: 1fr; } .actions .btn { flex: 1 1 200px; } .seg button { padding: 0 9px; font-size: 12.5px; } }
+    @media (max-width: 680px) { .seg button { padding: 0 9px; font-size: 12.5px; } }
     @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
   </style>
 </head>
 <body>
-  <a class="skip" href="#sky">Skip to the live sky</a>
-  <header>
+    <header>
     <a class="brand" href="./"><span class="logo"><img src="icons/mark.svg" alt="" width="30" height="30"></span><span>Ilm <b>Studio</b></span></a>
-    <a class="top-link" href="#sky">Live sky</a>
   </header>
   <main>
     <div class="hero">
-      <div>
-        <h1>From the Earth to the <span>Milky Way</span>, live.</h1>
-        <p class="lead">Ilm Studio is building a live space that reaches from the Earth across the Milky Way. Its measures of time, its standards and its tests follow how the world works, as taken from the Quran and Sunnah.</p>
-        <div class="actions">
-          <a class="btn" href="#sky">Watch the sky now</a>
-        </div>
-      </div>
       <section id="sky" aria-labelledby="sky-title">
-        <h2 class="section" id="sky-title">Live sky</h2>
+        <h2 class="section visually-hidden" id="sky-title">Live sky</h2>
         <div class="stage">
           <canvas id="globe" role="img" aria-label="The Earth with navigation and Starlink satellites at their current positions. Drag to turn it; scroll or use the buttons to zoom."></canvas>
           <div class="seg" id="zoom" role="group" aria-label="Orbit view">
