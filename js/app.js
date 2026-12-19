@@ -12,7 +12,7 @@ import { loadPacks, indexRecords } from './packs.js';
 import { OBSERVER_BODIES, localFrame, horizonRotation, azAlt, directionTo, reflectedLight, NOT_MODELLED } from './bodies.js';
 import { ATMOSPHERES, skyRadiance, tone } from './atmo.js';
 import { earthDay, moonFacts, moonlightOnEarth, bodyDay, toCsv, toIcs } from './light.js';
-import { Weather, WEATHER_LAYERS, weatherColour, colourOutlook } from './weather.js';
+import { Weather, WEATHER_LAYERS, weatherColour, colourOutlook, bilinear } from './weather.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('view'), ctx = canvas.getContext('2d');
@@ -377,8 +377,7 @@ function drawWeather(v, x, y, R) {
     const lat = Math.asin(Math.max(-1, Math.min(1, fz))) / D2R, lon = Math.atan2(fy, fx) / D2R, q = (j * N + i) * 4;
     let r = 0, gg = 0, b = 0, a = 0;
     for (const [k, arr, arr2] of fields) {
-      const col = Math.round((((lon % 360) + 360) % 360)) % 360, row = Math.round(90 - lat), idx = row * 360 + col;
-      weatherColour(k, arr[idx], arr2 ? arr2[idx] : 0, c); const al = c[3] / 255;
+      weatherColour(k, bilinear(arr, lat, lon), arr2 ? bilinear(arr2, lat, lon) : 0, c); const al = c[3] / 255;
       r = r * (1 - al) + c[0] * al; gg = gg * (1 - al) + c[1] * al; b = b * (1 - al) + c[2] * al; a = a + al * (1 - a);
     }
     if (a > 0) { d[q] = r / a; d[q + 1] = gg / a; d[q + 2] = b / a; d[q + 3] = a * 255; }
@@ -782,7 +781,7 @@ function renderLight() {
     const sunriseEv = day.events.find((e) => e.label === 'Sunrise'), sunsetEv = day.events.find((e) => e.label === 'Sunset');
     const outlook = (ev) => { if (!ev) return null; const st = S.wx.stepAt(ev.t.getTime()); if (!st) return null; const val = (k) => S.wx.value(st, k, pl.lat, pl.lon); return colourOutlook(val('clouds-low'), val('clouds-mid'), val('clouds-high'), val('rh')); };
     const oR = outlook(sunriseEv), oS = outlook(sunsetEv);
-    if (oR || oS) html += `<p class="lp-outlook">Colour outlook (estimate): sunrise ${oR ? esc(oR.label) : 'not available'}, sunset ${oS ? esc(oS.label) : 'not available'}.</p>`;
+    if (oR || oS) html += `<p class="lp-outlook">Colour outlook (estimate): sunrise ${oR ? esc(oR.label.toLowerCase()) : 'not available'}, sunset ${oS ? esc(oS.label.toLowerCase()) : 'not available'}.</p>`;
     for (const e of day.events) row(e.label, fmtIn(e.t, pl.zone));
     html += `<dl>${rows.splice(0).join('')}</dl><h3>Now</h3>`;
     row('Sun', `${sun.alt.toFixed(1)}° up, azimuth ${sun.az.toFixed(1)}°`); row('Moon', `${moon.alt.toFixed(1)}° up, azimuth ${moon.az.toFixed(1)}°`);

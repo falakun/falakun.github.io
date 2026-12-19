@@ -49,7 +49,7 @@ export function decodeValue(enc, byte) {
 
 /** RGBA for a layer from raw bytes (and the v component for wind). */
 export function weatherColour(name, b, b2, out) {
-  if (name === 'clouds-total') { out[0] = out[1] = out[2] = 245; out[3] = Math.min(230, b * 0.95); return out; }
+  if (name === 'clouds-total') { const k = Math.max(0, (b - 25) / 230); out[0] = out[1] = out[2] = 240; out[3] = 200 * k ** 1.3; return out; }
   if (name === 'precip') { const k = Math.max(0, (b - 40) / 215); out[0] = 70; out[1] = 150; out[2] = 255; out[3] = k > 0 ? 60 + k * 190 : 0; return out; }
   if (name === 'temp') { // 200..330 K: blue below -20 °C to red above 40 °C
     const c = 200 + (b / 255) * 130 - 273.15, t = Math.max(0, Math.min(1, (c + 30) / 75));

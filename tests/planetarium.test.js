@@ -107,3 +107,32 @@ test('packs: the test fixtures validate', () => {
   for (const f of ['stars', 'events', 'routes']) assert.deepEqual(validatePack(read(`./fixtures/packs/${f}.json`)), [], f);
   assert.deepEqual(validateIndex(read('./fixtures/packs/index.json')), []);
 });
+
+test('light planner: Makkah on 20 December 2026 has dawn, sunrise, golden and blue hours in order', async () => {
+  const { earthDay } = await import('../js/light.js');
+  const d = earthDay(A, new A.Observer(21.4225, 39.8262, 0), A.MakeTime(new Date('2026-12-19T21:00:00Z')));
+  const t = (l) => d.events.find((e) => e.label === l).t.getTime();
+  assert.ok(t('Astronomical dawn') < t('Civil dawn') && t('Civil dawn') < t('Sunrise') && t('Sunrise') < t('Solar noon') && t('Solar noon') < t('Sunset'));
+  assert.equal(d.bands.length, 4);
+  assert.ok(Math.abs(t('Sunrise') - Date.parse('2026-12-20T03:53:17Z')) < 120000);
+});
+
+test('bodies: the Sun stands at the same height from the IAU frame as from the precise Earth model', async () => {
+  const { sunAzAlt, solarDay } = await import('../js/bodies.js');
+  const t = A.MakeTime(new Date('2026-12-19T09:00:00Z')), o = new A.Observer(21.4225, 39.8262, 0);
+  const eq = A.Equator('Sun', t, o, true, true), h = A.Horizon(t, o, eq.ra, eq.dec, null), m = sunAzAlt(A, 'Earth', t, 21.4225, 39.8262);
+  assert.ok(Math.abs(h.altitude - m.alt) < 0.6 && Math.abs(h.azimuth - m.az) < 1); // the IAU Earth model omits nutation
+  assert.ok(Math.abs(solarDay(A, 'Mars', t) - 1.0275) < 0.001); // NASA: 24.6597 h
+  assert.ok(Math.abs(solarDay(A, 'Moon', t) - 29.53) < 0.05);
+  assert.ok(Math.abs(solarDay(A, 'Mercury', t) - 175.94) < 0.5);
+});
+
+test('weather: decoding and the colour outlook', async () => {
+  const { decodeValue, colourOutlook, bilinear } = await import('../js/weather.js');
+  assert.equal(decodeValue({ lo: 0, hi: 100, log: false }, 255), 100);
+  assert.ok(Math.abs(decodeValue({ lo: 1e-6, hi: 1e-2, log: true }, 0) - 1e-6) < 1e-12);
+  const a = new Uint8Array(360 * 181).fill(10); a[90 * 360 + 0] = 250;
+  assert.equal(bilinear(a, 0, 0), 250); assert.equal(bilinear(a, 0, 360), 250);
+  assert.equal(colourOutlook(5, 40, 50, 50).label, 'Vivid colour likely');
+  assert.equal(colourOutlook(95, 40, 50, 50).label, 'Muted');
+});
