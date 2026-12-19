@@ -1,0 +1,10 @@
+{
+  "name": "ilm-studio-front-page",
+  "private": true,
+  "license": "SEE LICENSE IN LICENSE",
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "fetch-sats": "node tools/fetch-sats.js data"
+  }
+}

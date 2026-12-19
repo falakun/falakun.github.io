@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: LicenseRef-Proprietary
+# Ilm Studio front page - Copyright (C) 2026 Abdul, Hashim. All rights reserved.
+# Refreshes navigation and Starlink orbital elements from CelesTrak every six hours.
+name: Orbital data
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+concurrency:
+  group: orbital-data
+  cancel-in-progress: false
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        env:
+          TOKEN: ${{ github.token }}
+        run: git clone --depth 1 "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" site
+      - name: Test
+        working-directory: site
+        run: node --test tests/*.test.js
+      - name: Fetch from CelesTrak
+        working-directory: site
+        run: node tools/fetch-sats.js data || echo "::warning::Some groups could not be fetched; previous files kept"
+      - name: Commit and request a Pages build
+        working-directory: site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add data/sats-*.json 2>/dev/null || true
+          if git diff --cached --quiet; then echo "No new orbital data"; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "Update orbital data"
+          git push -q
+          gh api -X POST "repos/${GITHUB_REPOSITORY}/pages/builds" >/dev/null || echo "::notice::Pages build request not accepted; the next push builds the site"

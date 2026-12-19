@@ -1,0 +1,6 @@
+# ai.txt - Ilm Studio
+# The author asks that the content of this site, its code, assets and the
+# images or data produced with them not be collected or used to train
+# machine-learning or AI models. This is a request, not a licence term.
+User-Agent: *
+Disallow: /

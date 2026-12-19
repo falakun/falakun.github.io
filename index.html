@@ -1,0 +1,157 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: LicenseRef-Proprietary -->
+<!-- Ilm Studio front page - Copyright (C) 2026 Abdul, Hashim. All rights reserved. See LICENSE. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Ilm Studio</title>
+  <meta name="description" content="A live space from the Earth to the Milky Way. Watch navigation and Starlink satellites move around the Earth right now, in the browser.">
+  <meta name="robots" content="noai, noimageai">
+  <meta name="theme-color" content="#070a1a" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f5f6fb" media="(prefers-color-scheme: light)">
+  <meta name="color-scheme" content="dark light">
+  <link rel="icon" href="icons/mark.svg" type="image/svg+xml">
+  <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta property="og:title" content="Ilm Studio">
+  <meta property="og:description" content="A live space from the Earth to the Milky Way.">
+  <meta property="og:image" content="https://ilm-studio.github.io/icons/social.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="modulepreload" href="js/app.js">
+  <style>
+    :root {
+      --bg: #070a1a; --glow: #1b2150; --panel: rgba(17, 21, 44, .74); --panel-solid: #11152c; --line: #1f2547; --line2: #2b335c;
+      --text: #ecefff; --muted: #9aa3c7; --gold: #f2c46d; --sky: #6fb6ff; --link: #f2c46d; --on-accent: #0b0d1c;
+      --shadow: 0 18px 50px rgba(0, 0, 0, .38);
+      --ocean: #0b1d3d; --ocean-hi: #1a3a6a; --land: #3d5a52; --rim: rgba(111, 182, 255, .45);
+      --pad-l: max(20px, env(safe-area-inset-left)); --pad-r: max(20px, env(safe-area-inset-right));
+      color-scheme: dark light;
+    }
+    @media (prefers-color-scheme: light) {
+      :root { --bg: #f5f6fb; --glow: #e2e6fb; --panel: rgba(255, 255, 255, .88); --panel-solid: #fff; --line: #dde1f0; --line2: #c8cee6;
+        --text: #10142b; --muted: #4f5778; --link: #8a5b00; --shadow: 0 14px 40px rgba(20, 28, 70, .12); }
+    }
+    * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+    body { margin: 0; min-height: 100vh; background: radial-gradient(1100px 700px at 85% -15%, var(--glow) 0%, var(--bg) 60%) fixed, var(--bg); color: var(--text);
+      font: 16px/1.55 Inter, "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; }
+    a { color: var(--link); text-underline-offset: 3px; }
+    :focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; border-radius: 6px; }
+    .skip { position: absolute; left: var(--pad-l); top: -60px; padding: 10px 14px; background: var(--panel-solid); border: 1px solid var(--line2); border-radius: 10px; z-index: 3; }
+    .skip:focus { top: max(12px, env(safe-area-inset-top)); }
+    header, main, footer { max-width: 1160px; margin: 0 auto; padding-left: var(--pad-l); padding-right: var(--pad-r); }
+
+    header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: max(22px, env(safe-area-inset-top)); }
+    .brand { display: inline-flex; align-items: center; gap: 12px; min-height: 44px; color: var(--text); text-decoration: none; font-size: 18px; font-weight: 650; letter-spacing: .2px; }
+    .brand b { color: var(--link); font-weight: 650; }
+    .logo { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: #0b0e22; border: 1px solid var(--line2); }
+    .logo img { width: 30px; height: 30px; }
+    .top-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border: 1px solid var(--line2); border-radius: 12px; color: var(--text); text-decoration: none; font-weight: 600; font-size: 15px; background: var(--panel); }
+
+    .hero { padding: clamp(32px, 6vw, 64px) 0 clamp(24px, 4vw, 40px); display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: clamp(24px, 4vw, 48px); align-items: center; }
+    h1 { font-size: clamp(38px, 6.2vw, 64px); line-height: 1.05; margin: 0 0 18px; letter-spacing: -1.1px; }
+    h1 span { background: linear-gradient(90deg, var(--gold), var(--sky)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .lead { color: var(--muted); font-size: clamp(17px, 2.1vw, 19.5px); max-width: 560px; margin: 0; }
+    .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 26px; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 20px; border-radius: 12px; text-decoration: none; font-weight: 650; font-size: 16px;
+      background: linear-gradient(135deg, var(--gold), var(--sky)); color: var(--on-accent); border: 1px solid transparent; }
+    .btn.ghost { background: var(--panel); border-color: var(--line2); color: var(--text); }
+
+    .stage { position: relative; border-radius: 26px; border: 1px solid var(--line2); background: radial-gradient(80% 80% at 50% 45%, #121a3e 0%, #05071a 75%);
+      box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, .04); overflow: hidden; }
+    #globe { display: block; width: 100%; aspect-ratio: 1 / 1; max-height: 620px; touch-action: none; cursor: grab; }
+    #globe:active { cursor: grabbing; }
+    .seg { position: absolute; left: 14px; top: 14px; display: inline-flex; padding: 3px; gap: 2px; border-radius: 12px; background: rgba(6, 8, 22, .78); border: 1px solid #2b335c; }
+    .seg button { min-height: 36px; padding: 0 12px; border: 0; border-radius: 9px; background: transparent; color: #c8cff0; font: 600 13px/1 inherit; font-family: inherit; cursor: pointer; }
+    .seg button[aria-pressed="true"] { background: #2b335c; color: #fff; }
+    .tip { position: absolute; pointer-events: none; padding: 7px 10px; border-radius: 9px; background: rgba(6, 8, 22, .9); border: 1px solid #2b335c; color: #ecefff; font-size: 13px; white-space: nowrap; }
+    .legend { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    .sat { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); font-size: 14px; cursor: pointer; }
+    .sat input { margin: 0; accent-color: var(--gold); width: 16px; height: 16px; }
+    .sat i { width: 9px; height: 9px; border-radius: 50%; }
+    .sat b { font: 600 12.5px ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: var(--muted); }
+    .data-line { color: var(--muted); font-size: 13.5px; margin: 10px 0 0; }
+
+    h2.section { font-size: 13px; text-transform: uppercase; letter-spacing: 1.4px; color: var(--muted); margin: 0 0 16px; font-weight: 650; }
+    .cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; padding: 4px 0 52px; }
+    .card { border: 1px solid var(--line); border-radius: 18px; padding: 20px; background: var(--panel); display: flex; flex-direction: column; gap: 8px; box-shadow: var(--shadow); }
+    .card h3 { margin: 0; font-size: 19px; letter-spacing: -.1px; }
+    .card h3 small { font-weight: 500; color: var(--muted); font-size: 14px; margin-left: 6px; }
+    .card p { margin: 0; color: var(--muted); font-size: 15px; }
+    .tag { font: 12px ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: var(--link); letter-spacing: .3px; }
+    .balance { border: 1px solid var(--line); border-radius: 20px; padding: clamp(20px, 3vw, 30px); background: var(--panel); margin-bottom: 52px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; }
+    .balance h2 { margin: 0 0 8px; font-size: 24px; letter-spacing: -.2px; }
+    .balance p { margin: 0 0 10px; color: var(--muted); }
+    .balance ul { margin: 0; padding-left: 18px; color: var(--muted); display: grid; gap: 6px; }
+
+    footer { border-top: 1px solid var(--line); padding-top: 22px; padding-bottom: max(40px, calc(20px + env(safe-area-inset-bottom))); color: var(--muted); font-size: 13.5px; }
+    footer p { margin: 0 0 8px; }
+
+    @media (max-width: 980px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } .hero { grid-template-columns: 1fr; } }
+    @media (max-width: 680px) { .cards, .balance { grid-template-columns: 1fr; } .actions .btn { flex: 1 1 200px; } .seg button { padding: 0 9px; font-size: 12.5px; } }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#work">Skip to the work</a>
+  <header>
+    <a class="brand" href="./"><span class="logo"><img src="icons/mark.svg" alt="" width="30" height="30"></span><span>Ilm <b>Studio</b></span></a>
+    <a class="top-link" href="#sky">Live sky</a>
+  </header>
+  <main>
+    <div class="hero">
+      <div>
+        <h1>From the Earth to the <span>Milky Way</span>, live.</h1>
+        <p class="lead">Ilm Studio is building a live space that reaches from the Earth across the Milky Way. Its measures of time, its standards and its tests follow how the world works, as taken from the Quran and Sunnah.</p>
+        <div class="actions">
+          <a class="btn" href="#sky">Watch the sky now</a>
+          <a class="btn ghost" href="#work">What we're building</a>
+        </div>
+      </div>
+      <section id="sky" aria-labelledby="sky-title">
+        <h2 class="section" id="sky-title">Live sky</h2>
+        <div class="stage">
+          <canvas id="globe" role="img" aria-label="The Earth with navigation and Starlink satellites at their current positions. Drag to turn it; scroll or use the buttons to zoom."></canvas>
+          <div class="seg" id="zoom" role="group" aria-label="Orbit view">
+            <button type="button" data-zoom="leo" aria-pressed="false">Low orbit</button>
+            <button type="button" data-zoom="nav" aria-pressed="true">Navigation</button>
+            <button type="button" data-zoom="geo" aria-pressed="false">Geostationary</button>
+          </div>
+          <div class="tip" id="tip" hidden></div>
+        </div>
+        <div class="legend" id="legend" aria-label="Satellite groups"></div>
+        <p class="data-line" id="data-line">Loading orbital data…</p>
+      </section>
+    </div>
+
+    <h2 class="section" id="work">What we're building</h2>
+    <div class="cards">
+      <div class="card"><span class="tag">time</span><h3>Zaman <small>Time</small></h3><p>Day, month and year per the Quran.</p></div>
+      <div class="card"><span class="tag">space</span><h3>Samawat <small>The heavens</small></h3><p>Space physics.</p></div>
+      <div class="card"><span class="tag">earth</span><h3>Wal-Ard <small>And the Earth</small></h3><p>Earth physics, as a live model.</p></div>
+      <div class="card"><span class="tag">navigation</span><h3>Najm <small>Star</small></h3><p>Celestial navigation.</p></div>
+      <div class="card"><span class="tag">balance</span><h3>Mizan <small>Balance</small></h3><p>Compliance checks and human-impact flags.</p></div>
+      <div class="card"><span class="tag">sources</span><h3>Ayat <small>Verses</small></h3><p>Verse data, readings and structured claims.</p></div>
+      <div class="card"><span class="tag">history</span><h3>Tarikh <small>History</small></h3><p>Timelines of the prophets and events.</p></div>
+      <div class="card"><span class="tag">rendering</span><h3>Nur <small>Light</small></h3><p>Browser renderer.</p></div>
+    </div>
+
+    <section class="balance" aria-labelledby="balance-title">
+      <div>
+        <h2 id="balance-title">Laws, balance and tests</h2>
+        <p>The world runs on laws that people live by, and tests are what keep it in balance. Driving standards and their tests are written the same way, from how the world works.</p>
+      </div>
+      <ul>
+        <li>Natural cycles will be simulated, starting with pasture and grazing as referenced in Surah Al-A'la.</li>
+        <li>Calculation methods for time and global systems will come from the sources in Ayat, quoted with their references.</li>
+      </ul>
+    </section>
+  </main>
+  <footer>
+    <p>Copyright © 2026 Abdul, Hashim. All rights reserved. This page and its code are proprietary, and no licence to reuse them is granted.</p>
+    <p>Orbital elements from <a href="https://celestrak.org/">CelesTrak</a>. Land outlines from <a href="https://www.naturalearthdata.com/">Natural Earth</a> (public domain). Orbit propagation by satellite.js (MIT licence, see <a href="vendor/satellite.LICENSE.md">notice</a>). The author asks that this site and its content not be used to train AI models.</p>
+  </footer>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
