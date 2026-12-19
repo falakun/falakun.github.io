@@ -1,6 +1,6 @@
-# ilm-studio.github.io
+# falakun.github.io
 
-The Ilm Studio front page, served by GitHub Pages at https://ilm-studio.github.io/.
+The Falakun front page, served by GitHub Pages at https://falakun.github.io/.
 
 - `index.html`, `js/`: the page and its live globe. Satellite positions are computed in the browser with SGP4 from the orbital elements in `data/`.
 - `data/land.json`: Natural Earth 1:110m land outlines.

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
-// Ilm Studio front page - Copyright (C) 2026 Abdul, Hashim. All rights reserved.
+// Falakun front page - Copyright (C) 2026 Abdul, Hashim. All rights reserved.
 // Live globe: land, day and night, and navigation and Starlink satellites propagated
 // from CelesTrak orbital elements with SGP4 in the browser.
 import { json2satrec, propagate, gstime, eciToEcf, sunPos } from '../vendor/satellite.min.js';
