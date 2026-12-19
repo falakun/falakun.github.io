@@ -128,3 +128,10 @@ body[data-gate="on"] #view { pointer-events: none; }
 .mini figcaption { font-size: 11.5px; color: var(--muted); text-align: center; margin-top: 4px; }
 .notice { font-size: 11px; color: var(--muted); margin: 6px 0 0; }
 .ts-box { position: fixed; z-index: 9; left: 50%; bottom: 96px; transform: translateX(-50%); }
+/* The copyright line, with the citation it asks for on hover, focus or tap. */
+.legal { position: fixed; z-index: 3; right: var(--r); bottom: calc(var(--b) + 26px); font-size: 11px; color: var(--muted); }
+.legal-line { background: none; border: 0; padding: 2px 4px; color: inherit; font-size: inherit; cursor: help; }
+.cite-tip { position: absolute; right: 0; bottom: 100%; margin-bottom: 4px; white-space: nowrap; padding: 6px 10px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); color: var(--gold); opacity: 0; pointer-events: none; transition: opacity .15s; }
+.legal:hover .cite-tip, .legal:focus-within .cite-tip, .legal.open .cite-tip { opacity: 1; pointer-events: auto; }
+@media (max-width: 899px) { .legal { right: var(--r); bottom: calc(var(--b) + 118px); font-size: 10px; white-space: nowrap; } }
+@media (prefers-reduced-motion: reduce) { .cite-tip { transition: none; } }
