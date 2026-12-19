@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: LicenseRef-Proprietary
 # Falakun front page - Copyright (C) 2026 Abdul, Hashim. All rights reserved.
-# Builds data/relief/earth.png from NOAA ETOPO1. The relief does not change, so this runs on request or when the tool changes.
+# Builds data/relief/earth.png from NOAA ETOPO1, and moon.png and mars.png from NASA LOLA and MOLA. The relief does not change, so this runs on request or when the tool changes.
 name: Relief
 on:
   workflow_dispatch:
   push:
     branches: [planetarium]
-    paths: [tools/fetch-relief.py, .github/workflows/relief.yml]
+    paths: [tools/fetch-relief.py, tools/fetch-terrain.py, .github/workflows/relief.yml]
 permissions:
   contents: write
 concurrency:
@@ -26,6 +26,9 @@ jobs:
       - name: Fetch ETOPO1
         working-directory: site
         run: python3 tools/fetch-relief.py data/relief
+      - name: Fetch LOLA and MOLA
+        working-directory: site
+        run: python3 tools/fetch-terrain.py data/relief
       - name: Commit
         working-directory: site
         run: |

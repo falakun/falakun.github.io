@@ -73,8 +73,8 @@ const GEOID = [[-100, 52, 112, 224], [-40, 120, 170, 230], [0, 236, 236, 236], [
 export const geoidColour = (n, out) => ramp(GEOID, n, out);
 
 /** Local slope of the relief at a point as east and north gradients (metres per metre). */
-export function slope(relief, lat, lon) {
-  const d = relief.dLat, m = (d * Math.PI / 180) * WGS84.a, ce = Math.max(0.05, Math.cos(lat * Math.PI / 180));
+export function slope(relief, lat, lon, radius = WGS84.a) {
+  const d = relief.dLat, m = (d * Math.PI / 180) * radius, ce = Math.max(0.05, Math.cos(lat * Math.PI / 180));
   const e = (sampleGrid(relief, lat, lon + d) - sampleGrid(relief, lat, lon - d)) / (2 * m * ce);
   const n = (sampleGrid(relief, lat + d, lon) - sampleGrid(relief, lat - d, lon)) / (2 * m);
   return [e, n];

@@ -42,6 +42,7 @@ const S = {
   picks: [], selected: null, dirty: true,
   wx: new Weather(), wxImg: document.createElement('canvas'),
   shape: { mode: 'true', geoid: null, relief: null, img: document.createElement('canvas') },
+  terrain: { Moon: undefined, Mars: undefined }, // undefined: not asked for yet; null: loading or missing
   bg: document.createElement('canvas'), bgKey: '', shade: document.createElement('canvas'), shadeKey: '',
 };
 S.shade.width = S.shade.height = 160;
@@ -680,9 +681,50 @@ function renderInfo() {
   } else if (o.kind === 'galactic-centre') { title = 'Galactic centre'; objId = 'galactic-centre'; fixed = GALACTIC_CENTRE.facts; src = [GALACTIC_CENTRE.source]; }
   else if (o.kind === 'event') { const r = o.record; title = r.title; live = [['When', `${r.when.approx ? 'about ' : ''}${r.when.year}${r.when.end ? `–${r.when.end}` : ''}`], ['Kind', r.kind]]; }
   const items = o.kind === 'event' ? [{ record: o.record, type: 'timeline' }] : S.packs.byObject.get(objId) || [];
-  box.innerHTML = `<button type="button" class="x" aria-label="Close">×</button><h2>${esc(title)}</h2><dl>${rows(live)}${rows(fixed)}</dl>${items.map(packHtml).join('')}<p class="src">${src.filter(Boolean).map(srcLink).join(' · ')}</p>`;
+  const tb = o.kind === 'body' && TERRAIN_SOURCE[o.name] ? o.name : null, tg = tb ? terrainOf(tb) : null;
+  const mini = tg ? `<figure class="mini"><canvas width="440" height="440" aria-label="${esc(tb)} as seen from Earth now"></canvas><figcaption>As seen from Earth now, north up. Shaded relief from ${TERRAIN_SOURCE[tb]}.</figcaption></figure>` : '';
+  box.innerHTML = `<button type="button" class="x" aria-label="Close">×</button><h2>${esc(title)}</h2>${mini}<dl>${rows(live)}${rows(fixed)}</dl>${items.map(packHtml).join('')}<p class="src">${src.filter(Boolean).map(srcLink).join(' · ')}</p>`;
   box.querySelector('.x').addEventListener('click', () => select(null));
+  if (tg) drawBodyGlobe(box.querySelector('.mini canvas'), tb, tg, t);
   box.hidden = false;
+}
+
+// ---------- Moon and Mars terrain ----------
+const TERRAIN_SOURCE = { Moon: 'NASA LRO LOLA', Mars: 'NASA MGS MOLA' };
+function terrainOf(b) {
+  if (S.terrain[b] === undefined) {
+    S.terrain[b] = null;
+    getPixels(`data/relief/${b.toLowerCase()}.png`).then(({ rgba, w, h }) => { S.terrain[b] = reliefGrid(rgba, w, h); if (S.selected?.name === b) renderInfo(); }).catch(() => {});
+  }
+  return S.terrain[b];
+}
+/**
+ * Draws a body as seen from Earth: north up, east to the left, lit by the Sun, with relief shading.
+ * Orientation from the IAU WGCCRE rotation elements; positions from Astronomy Engine.
+ */
+function drawBodyGlobe(cv, body, grid, t) {
+  const N = cv.width, g = cv.getContext('2d'), img = g.createImageData(N, N), d = img.data;
+  const gv = A.GeoVector(body, t, true), dist = gv.Length(), zs = [-gv.x / dist, -gv.y / dist, -gv.z / dist]; // from the body towards Earth
+  const up0 = [0, 0, 1], k0 = up0[0] * zs[0] + up0[1] * zs[1] + up0[2] * zs[2], upR = [up0[0] - k0 * zs[0], up0[1] - k0 * zs[1], up0[2] - k0 * zs[2]];
+  const ul = Math.hypot(...upR), up = upR.map((x) => x / ul), right = [up[1] * zs[2] - up[2] * zs[1], up[2] * zs[0] - up[0] * zs[2], up[0] * zs[1] - up[1] * zs[0]];
+  const hv = A.HelioVector(body, t), hl = hv.Length(), sun = [-hv.x / hl, -hv.y / hl, -hv.z / hl];
+  const ax = A.RotationAxis(body, t), P = [ax.north.x, ax.north.y, ax.north.z], Wr = ax.spin * D2R;
+  const nn = [-P[1], P[0], 0], nl = Math.hypot(nn[0], nn[1]) || 1, n = nn.map((x) => x / nl), q = [P[1] * n[2] - P[2] * n[1], P[2] * n[0] - P[0] * n[2], P[0] * n[1] - P[1] * n[0]];
+  const Mx = n.map((x, i) => x * Math.cos(Wr) + q[i] * Math.sin(Wr)), E90 = [P[1] * Mx[2] - P[2] * Mx[1], P[2] * Mx[0] - P[0] * Mx[2], P[0] * Mx[1] - P[1] * Mx[0]];
+  const dt = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], sB = [dt(sun, Mx), dt(sun, E90), dt(sun, P)]; // Sun in body-fixed axes
+  const tint = body === 'Mars' ? [196, 118, 78] : [168, 166, 160], span = body === 'Mars' ? 12000 : 9000;
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const px = (2 * (i + 0.5)) / N - 1, py = 1 - (2 * (j + 0.5)) / N, r2 = px * px + py * py; if (r2 > 1) continue;
+    const pz = Math.sqrt(1 - r2), sv = [px * right[0] + py * up[0] + pz * zs[0], px * right[1] + py * up[1] + pz * zs[1], px * right[2] + py * up[2] + pz * zs[2]];
+    const bx = dt(sv, Mx), by = dt(sv, E90), bz = dt(sv, P), lat = Math.asin(Math.max(-1, Math.min(1, bz))) / D2R, lon = Math.atan2(by, bx) / D2R;
+    const h = sampleGrid(grid, lat, lon), [ge, gn] = slope(grid, lat, lon, body === 'Mars' ? 3389500 : 1737400), kx = 4;
+    const cl = Math.cos(lat * D2R), sl = Math.sin(lat * D2R), co = Math.cos(lon * D2R), so = Math.sin(lon * D2R);
+    const sUp = cl * co * sB[0] + cl * so * sB[1] + sl * sB[2], sE = -so * sB[0] + co * sB[1], sN = -sl * co * sB[0] - sl * so * sB[1] + cl * sB[2];
+    const nx = -ge * kx, ny = -gn * kx, len = Math.hypot(nx, ny, 1), lam = Math.max(0, (nx * sE + ny * sN + sUp) / len) * (sUp > -0.02 ? 1 : 0);
+    const shade = 0.035 + 1.05 * lam, alb = 0.78 + 0.32 * Math.max(-1, Math.min(1, h / span)), q4 = (j * N + i) * 4;
+    d[q4] = Math.min(255, tint[0] * alb * shade); d[q4 + 1] = Math.min(255, tint[1] * alb * shade); d[q4 + 2] = Math.min(255, tint[2] * alb * shade); d[q4 + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
 }
 function packHtml({ record: r, type }) {
   let body = '';
