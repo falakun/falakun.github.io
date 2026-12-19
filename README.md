@@ -6,6 +6,7 @@ The Falakun live view, served by GitHub Pages at https://falakun.github.io/: the
 - `data/`: stars, land outlines, satellite orbital elements (refreshed every six hours by the Orbital data workflow) and Earth care series (refreshed monthly by the Earth care data workflow).
 - `packs/`: the data pack index the page reads. The format is in [docs/PACKS.md](docs/PACKS.md).
 - `tools/`: data builders and `validate-pack.js`.
+- Graphics: Canvas 2D with light added up and rolled off by a filmic curve (`js/hdr.js`), soft star sprites, a bloom pass and the baked Milky Way illustration (`js/sprites.js`, `js/galaxy.js`). Layers > Graphics offers Auto, High and Low; Auto starts from the device's hints and steps down when frames run slow (`js/quality.js`). City lights appear once the Night lights workflow has fetched `data/night-lights.png` from NASA.
 
 ```sh
 node --test tests/*.test.js                 # checks

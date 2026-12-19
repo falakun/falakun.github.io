@@ -14,10 +14,14 @@ import { OBSERVER_BODIES, localFrame, horizonRotation, azAlt, directionTo, refle
 import { ATMOSPHERES, skyRadiance, tone } from './atmo.js';
 import { earthDay, moonFacts, moonlightOnEarth, bodyDay, toCsv, toIcs } from './light.js';
 import { Weather, WEATHER_LAYERS, weatherColour, colourOutlook, bilinear } from './weather.js';
-import { SHAPES, geoidGrid, reliefGrid, sampleGrid, surfaceRadius, hypsoColour, geoidColour, slope } from './shape.js';
+import { SHAPES, geoidGrid, reliefGrid, sampleGrid, surfaceRadius, hypsoColour, geoidColour, slope, lightsGrid, sampleCells } from './shape.js';
+import { TIER_SETTINGS, PRESETS, PRESET_LABEL, tierFromHints, deviceHints, pixelRatioFor, Governor, readPreset, writePreset } from './quality.js';
+import { bvBin, bvToLinear, saturate, toneByte } from './hdr.js';
+import { StarSprites, softGlow, glowSprite, hexLinear, drawSun, drawSphere, drawRings, Bloom } from './sprites.js';
+import { bakeGalaxy } from './galaxy.js';
 
 const $ = (id) => document.getElementById(id);
-const canvas = $('view'), ctx = canvas.getContext('2d');
+const canvas = $('view'), ctx = canvas.getContext('2d'), hud = $('hud'), hctx = hud.getContext('2d');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const AU_KM = 149597870.7, LY_AU = 63241.077, R_EARTH_AU = EARTH_KM / AU_KM, D2R = Math.PI / 180;
@@ -44,10 +48,29 @@ const S = {
   wx: new Weather(), wxImg: document.createElement('canvas'),
   shape: { mode: 'true', geoid: null, relief: null, img: document.createElement('canvas') },
   terrain: { Moon: undefined, Mars: undefined }, // undefined: not asked for yet; null: loading or missing
-  bg: document.createElement('canvas'), bgKey: '', shade: document.createElement('canvas'), shadeKey: '',
+  bg: document.createElement('canvas'), bgKey: '', shade: document.createElement('canvas'), shadeKey: '', glow: document.createElement('canvas'), glowKey: '', lights: null,
 };
-S.shade.width = S.shade.height = 160;
 const P = [0, 0, 0], Q = [0, 0, 0];
+
+// ---------- graphics quality ----------
+// The viewer picks Auto, High or Low. Auto starts from the device's hints and a governor follows
+// the cost of each frame, stepping down when frames run slow and back up when there is headroom.
+const hints = deviceHints();
+const G = { preset: readPreset(), hinted: tierFromHints(hints), tier: null, gov: null, set: TIER_SETTINGS.medium };
+const stars = new StarSprites(), bloom = new Bloom();
+function setTier(t) {
+  if (!TIER_SETTINGS[t]) return;
+  const changed = t !== G.tier; G.tier = t; G.set = TIER_SETTINGS[t];
+  if (changed) { resize(); requestGalaxy(); syncGraphics(); }
+}
+function setPreset(p) {
+  G.preset = PRESETS.includes(p) ? p : 'auto'; writePreset(G.preset);
+  G.gov = G.preset === 'auto' ? new Governor({ tier: G.hinted, ceiling: G.hinted === 'low' ? 'medium' : 'high' }) : null;
+  setTier(G.preset === 'auto' ? G.hinted : G.preset); syncGraphics();
+}
+function syncGraphics() {
+  const n = $('graphics-now'); if (n) n.textContent = G.preset === 'auto' ? `Drawing at ${G.tier} quality now.` : '';
+}
 
 // ---------- data ----------
 /** Loads a PNG and returns its pixels. */
@@ -62,15 +85,17 @@ async function loadAll() {
   await Promise.allSettled([
     getJSON('data/land.json').then((l) => {
       S.land = l.rings.map((r) => { const o = new Float32Array(r.length * 1.5); for (let k = 0, j = 0; k < r.length; k += 2, j += 3) o.set(lonLatToVec(r[k] / 10, r[k + 1] / 10), j); return o; });
+      // Land rings turn clockwise in longitude and latitude; the few that turn the other way are lakes cut out of the land (the Caspian Sea).
+      S.lakes = l.rings.map((r) => { let a = 0, lo = 999, hi = -999; const n = r.length / 2; for (let k = 0; k < n; k++) { const j = (k + 1) % n; a += r[2 * k] * r[2 * j + 1] - r[2 * j] * r[2 * k + 1]; lo = Math.min(lo, r[2 * k]); hi = Math.max(hi, r[2 * k]); } return hi - lo < 3000 && a > 0; });
     }),
     getJSON('data/stars.json').then((s) => {
-      const n = s.rows.length, v = new Float32Array(n * 3), mag = new Float32Array(n), col = [];
-      s.rows.forEach(([, ra, dec, m, bv], i) => { const c = Math.cos(dec * D2R); v[i * 3] = c * Math.cos(ra * D2R); v[i * 3 + 1] = c * Math.sin(ra * D2R); v[i * 3 + 2] = Math.sin(dec * D2R); mag[i] = m; col.push(bvColor(bv)); });
+      const n = s.rows.length, v = new Float32Array(n * 3), mag = new Float32Array(n), col = new Uint8Array(n);
+      s.rows.forEach(([, ra, dec, m, bv], i) => { const c = Math.cos(dec * D2R); v[i * 3] = c * Math.cos(ra * D2R); v[i * 3 + 1] = c * Math.sin(ra * D2R); v[i * 3 + 2] = Math.sin(dec * D2R); mag[i] = m; col[i] = bvBin(bv); });
       S.stars = { rows: s.rows, v, mag, col, names: s.names };
     }),
     getJSON('data/near-stars.json').then((d) => {
-      const n = d.rows.length, pos = new Float32Array(n * 3), am = new Float32Array(n), col = [];
-      d.rows.forEach(([x, y, z, m, ci], i) => { pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z; am[i] = m; col.push(bvColor(ci)); });
+      const n = d.rows.length, pos = new Float32Array(n * 3), am = new Float32Array(n), col = new Uint8Array(n);
+      d.rows.forEach(([x, y, z, m, ci], i) => { pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z; am[i] = m; col[i] = bvBin(ci); });
       S.near = { rows: d.rows, pos, am, col };
     }),
     getJSON('data/impact.json').then((d) => { S.impact = d; renderCare(); }),
@@ -78,7 +103,9 @@ async function loadAll() {
     S.wx.load().catch(() => {}),
     DATA.configure(),
     getPixels('data/geoid.png').then(({ rgba, w, h }) => { S.shape.geoid = geoidGrid(rgba, w, h); }).catch(() => {}),
-    getPixels('data/relief/earth.png').then(({ rgba, w, h }) => { S.shape.relief = reliefGrid(rgba, w, h); }).catch(() => {}),
+    getPixels('data/relief/earth.png').then(({ rgba, w, h }) => { S.shape.relief = reliefGrid(rgba, w, h); S.glowKey = ''; }).catch(() => {}),
+    // City lights (NASA Black Marble), when the file has been fetched by tools/fetch-night-lights.py; skipped when it is missing.
+    getPixels('data/night-lights.png').then(({ rgba, w, h }) => { S.lights = lightsGrid(rgba, w, h); S.glowKey = ''; }).catch(() => {}),
   ]);
   S.wx.onload = () => { S.dirty = true; };
   S.dirty = true;
@@ -104,11 +131,6 @@ function addSats(file) {
   renderLayers(); renderCredits();
 }
 
-function bvColor(bv) {
-  const t = Math.max(-0.4, Math.min(2, bv));
-  const r = t < 0.4 ? 170 + t * 150 : 255, g = t < 0.4 ? 200 + t * 80 : 255 - (t - 0.4) * 70, b = t < 0.4 ? 255 : 255 - (t - 0.4) * 130;
-  return `rgb(${r | 0},${g | 0},${b | 0})`;
-}
 
 // ---------- per-frame astronomy ----------
 const F = {};
@@ -152,12 +174,32 @@ function horOf(body, t = F.t) {
 
 // ---------- canvas helpers ----------
 const size = () => ({ w: canvas.clientWidth, h: canvas.clientHeight });
+let DPR = 1, HDPR = 1;
+/** The scene draws at the tier's pixel ratio; labels draw on their own canvas at the device's, so text stays crisp. */
 function resize() {
-  const dpr = Math.min(devicePixelRatio || 1, 2);
-  canvas.width = Math.round(canvas.clientWidth * dpr); canvas.height = Math.round(canvas.clientHeight * dpr);
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); S.bgKey = ''; S.dirty = true;
+  const d = devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
+  DPR = pixelRatioFor(G.tier, d); HDPR = Math.min(d, 3);
+  canvas.width = Math.round(w * DPR); canvas.height = Math.round(h * DPR); ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  hud.width = Math.round(w * HDPR); hud.height = Math.round(h * HDPR); hctx.setTransform(HDPR, 0, 0, HDPR, 0, 0);
+  stars.configure(DPR, G.set.halo); ctx.imageSmoothingQuality = G.tier === 'high' ? 'high' : 'medium';
+  S.bgKey = ''; S.shadeKey = ''; S.glowKey = ''; S.dirty = true;
 }
-function label(text, x, y, color = '#c9d1f0') { if (S.gated) return; ctx.font = '500 12px Inter, "Segoe UI", system-ui, sans-serif'; ctx.fillStyle = color; ctx.fillText(text, x + 7, y - 6); }
+const LABEL_FONT = '500 12px Inter, "Segoe UI", system-ui, sans-serif';
+let labels = [];
+/** Queues text for the label canvas, drawn after the scene (and its glow) at the device pixel ratio. */
+function label(text, x, y, color = '#c9d1f0', font = LABEL_FONT, dx = 7, dy = -6) { if (S.gated) return; labels.push([text, x + dx, y + dy, color, ctx.globalAlpha, font]); }
+function flushLabels() {
+  const { w, h } = size(); hctx.clearRect(0, 0, w, h);
+  for (const [text, x, y, color, a, font, bw, bh] of labels) {
+    if (!text) continue;
+    hctx.globalAlpha = a;
+    if (bw) { hctx.fillStyle = color; hctx.fillRect(x, y, bw, bh); continue; }
+    hctx.font = font; hctx.fillStyle = color; hctx.fillText(text, x, y);
+  }
+  hctx.globalAlpha = 1; labels = [];
+}
+/** A dark box behind a line of label text. */
+function labelBox(x, y, bw, bh) { labels.push([' ', x, y, 'rgba(5,8,20,.66)', 1, '', bw, bh]); }
 /** Lit sphere: disc of radius r, lit side toward screen angle `ang`, `cz` the cosine of the phase angle. */
 function litDisc(x, y, r, ang, cz, lit, dark) {
   ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
@@ -168,6 +210,38 @@ function litDisc(x, y, r, ang, cz, lit, dark) {
   ctx.fillStyle = lit; ctx.fill(); ctx.restore();
 }
 const pick = (x, y, r, obj) => S.picks.push({ x, y, r: Math.max(r, 9), obj });
+
+/**
+ * A planet: a shaded sphere with a soft terminator and its atmospheric rim when it is large enough
+ * to see, otherwise a soft glowing point. s is the direction to the Sun in screen axes (x right,
+ * y up, z towards the viewer); ring is Saturn's ring geometry from saturnPole().
+ */
+function drawPlanet(name, x, y, r, s, ring) {
+  const { w, h } = size(), m = r * 2.6 + 4; if (x < -m || y < -m || x > w + m || y > h + m) return; // off screen
+  const col = hexLinear(BODIES[name].color), a = ctx.globalAlpha;
+  if (ring) drawRings(ctx, x, y, r, ring.pole, false, ring.sunSide, a);
+  if (r > 3.5) drawSphere(ctx, name, x, y, r, s, DPR);
+  else {
+    const g = softGlow(col, 1.4, 2.4), R = r * 3.2;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = a * 0.8; ctx.drawImage(g, x - R, y - R, 2 * R, 2 * R); ctx.restore();
+    // The point itself, with its phase: brighter on the side towards the Sun.
+    const lit = 0.55 + 0.45 * Math.max(0, s[2]), c = col.map((v) => Math.min(1, v * (0.7 + 0.6 * lit)));
+    ctx.fillStyle = `rgb(${c.map((v) => Math.round(255 * v ** (1 / 2.2))).join()})`; ctx.beginPath(); ctx.arc(x, y, r * 0.8, 0, Math.PI * 2); ctx.fill();
+  }
+  if (ring) drawRings(ctx, x, y, r, ring.pole, true, ring.sunSide, a);
+}
+// Saturn's north pole of rotation, the normal of its ring plane (IAU WGCCRE 2015, J2000: RA 40.589 deg, Dec 83.537 deg).
+const SATURN_POLE = (() => { const ra = 40.589 * D2R, de = 83.537 * D2R; return [Math.cos(de) * Math.cos(ra), Math.cos(de) * Math.sin(ra), Math.sin(de)]; })();
+/**
+ * Saturn's ring plane on screen: pole in screen axes from proj (a function taking an ecliptic
+ * direction and returning [x right, y up, z towards the viewer]), and whether the Sun lights the
+ * face of the rings that faces the viewer. helio is Saturn's heliocentric ecliptic position.
+ */
+function saturnPole(proj, helio) {
+  const pe = rot(F.toEcl.rot, ...SATURN_POLE, [0, 0, 0]), q = proj(pe[0], pe[1], pe[2]), m = Math.hypot(...helio);
+  const sunDot = -(pe[0] * helio[0] + pe[1] * helio[1] + pe[2] * helio[2]) / m; // the pole's side the Sun is on
+  return { pole: [q[0], q[1], q[2]], sunSide: Math.sign(sunDot) === Math.sign(q[2]) || Math.abs(q[2]) < 1e-3 };
+}
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 // ---------- space view ----------
@@ -177,7 +251,7 @@ function drawSpace() {
   const e = F.helio.Earth, ws = smooth(-2.2, 0.3, L), wg = smooth(7.6, 9.2, L), gc = gcPos();
   const C = [e[0] * (1 - ws) + gc[0] * wg, e[1] * (1 - ws) + gc[1] * wg, e[2] * (1 - ws) + gc[2] * wg];
   const toScreen = (x, y, z, out) => { project(v, x - C[0], y - C[1], z - C[2], out); out[0] = cx + out[0] * k; out[1] = cy - out[1] * k; return out; };
-  ctx.fillStyle = '#04060f'; ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = '#03050d'; ctx.fillRect(0, 0, w, h);
   const gal = smooth(6.8, 8.4, L), nearIn = smooth(4.2, 5.4, L) * (1 - smooth(7.4, 8.4, L));
   drawBackdrop(v, w, h, (1 - gal) * (1 - nearIn * 0.85));
   if (gal > 0 && S.layers.milkyway) drawGalaxy(toScreen, gal, k);
@@ -192,22 +266,21 @@ function drawSpace() {
     }
     ctx.globalAlpha = sys;
     toScreen(0, 0, 0, P);
-    const rs = Math.max(4, (RADIUS_KM.Sun / AU_KM) * k), gl = ctx.createRadialGradient(P[0], P[1], 0, P[0], P[1], rs * 4);
-    gl.addColorStop(0, 'rgba(255,214,130,.9)'); gl.addColorStop(0.25, 'rgba(255,190,90,.35)'); gl.addColorStop(1, 'rgba(255,170,60,0)');
-    ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(P[0], P[1], rs * 4, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#ffe2a0'; ctx.beginPath(); ctx.arc(P[0], P[1], rs, 0, Math.PI * 2); ctx.fill();
+    const rs = Math.max(3, (RADIUS_KM.Sun / AU_KM) * k);
+    drawSun(ctx, P[0], P[1], rs, rs > 3 ? 1 : 0.8);
     pick(P[0], P[1], rs, { kind: 'body', name: 'Sun' }); if (L > -1.2) label('Sun', P[0], P[1]);
+    applyBloom(); // glow from the light sources only; lit bodies are drawn after it
     for (const p of PLANETS) {
       if (p === 'Earth') continue;
       const hp = F.helio[p]; toScreen(hp[0], hp[1], hp[2], P);
       const rp = Math.max(2.5, (RADIUS_KM[p] / AU_KM) * k), m = Math.hypot(...hp);
       project(v, -hp[0] / m, -hp[1] / m, -hp[2] / m, Q);
-      if (rp > 4) litDisc(P[0], P[1], rp, Math.atan2(-Q[1], Q[0]), Q[2], BODIES[p].color, '#141826');
-      else { ctx.fillStyle = BODIES[p].color; ctx.beginPath(); ctx.arc(P[0], P[1], rp, 0, Math.PI * 2); ctx.fill(); }
+      drawPlanet(p, P[0], P[1], rp, [Q[0], Q[1], Q[2]], p === 'Saturn' ? saturnPole((x, y, z) => project(v, x, y, z, [0, 0, 0]), hp) : null);
       pick(P[0], P[1], rp, { kind: 'body', name: p }); if (L > -1.2 || rp > 8) label(p, P[0], P[1]);
     }
     ctx.globalAlpha = 1;
   }
+  applyBloom();
   if (L < 4.5) drawEarthSystem(v, toScreen, k);
 }
 
@@ -223,13 +296,16 @@ function drawBackdrop(v, w, h, alpha) {
   if (!S.stars || alpha < 0.02) return;
   const f = Math.max(w, h) * 0.55, cx = w / 2, cy = h / 2, st = S.stars, r = F.toEcl.rot;
   if (S.layers.milkyway) drawGalacticBand((x, y, z) => { rot(r, x, y, z, Q); project(v, Q[0], Q[1], Q[2], P); return P[2] > -0.05 ? null : [cx + (P[0] / -P[2]) * f, cy - (P[1] / -P[2]) * f]; }, 0.9 * alpha, f * D2R);
-  if (S.layers.stars) for (let i = 0; i < st.mag.length; i++) {
-    rot(r, st.v[i * 3], st.v[i * 3 + 1], st.v[i * 3 + 2], Q); project(v, Q[0], Q[1], Q[2], P);
-    if (P[2] > -0.05) continue;
-    const x = cx + (P[0] / -P[2]) * f, y = cy - (P[1] / -P[2]) * f;
-    if (x < 0 || y < 0 || x > w || y > h) continue;
-    const m = st.mag[i], s = Math.max(0.8, 2.6 - m * 0.35);
-    ctx.globalAlpha = Math.max(0.15, Math.min(1, (6.2 - m) / 5)) * alpha; ctx.fillStyle = st.col[i]; ctx.fillRect(x - s / 2, y - s / 2, s, s);
+  if (S.layers.stars) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < st.mag.length; i++) {
+      rot(r, st.v[i * 3], st.v[i * 3 + 1], st.v[i * 3 + 2], Q); project(v, Q[0], Q[1], Q[2], P);
+      if (P[2] > -0.05) continue;
+      const x = cx + (P[0] / -P[2]) * f, y = cy - (P[1] / -P[2]) * f;
+      if (x < -20 || y < -20 || x > w + 20 || y > h + 20) continue;
+      stars.draw(ctx, x, y, st.mag[i], st.col[i], alpha);
+    }
+    ctx.restore();
   }
   ctx.globalAlpha = 1;
 }
@@ -241,18 +317,20 @@ const GAL_BAND = (() => {
   for (let l = 0; l < 360; l += 1.5) for (const b of [-6, -2, 2, 6]) {
     const cb = Math.cos(b * D2R), g = [cb * Math.cos(l * D2R), cb * Math.sin(l * D2R), Math.sin(b * D2R)];
     const [x, y, z] = galToEq(g);
-    const ll = l > 180 ? 360 - l : l; out.push([x, y, z, (0.35 + 0.65 * Math.exp(-ll / 70)) * (1 - Math.abs(b) / 9)]);
+    const ll = l > 180 ? 360 - l : l; out.push([x, y, z, (0.35 + 0.65 * Math.exp(-ll / 70)) * (1 - Math.abs(b) / 9), ll < 35 ? 1 : 0]);
   }
   return out;
 })();
+// The band's glow: one cached sprite drawn many times, warmer towards the galactic centre.
+const BAND_COOL = saturate(bvToLinear(0.35), 1.6), BAND_WARM = saturate(bvToLinear(0.95), 1.3);
 function drawGalacticBand(map, strength, pxPerDeg = 6) {
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
-  const rr = Math.max(26, pxPerDeg * 4.5), a0 = strength * 0.05 * Math.min(1, 26 / rr) ** 0.5;
-  for (const [x, y, z, b] of GAL_BAND) {
-    const s = map(x, y, z); if (!s) continue;
-    const g = ctx.createRadialGradient(s[0], s[1], 0, s[0], s[1], rr);
-    g.addColorStop(0, `rgba(170,180,230,${a0 * b})`); g.addColorStop(1, 'rgba(170,180,230,0)');
-    ctx.fillStyle = g; ctx.fillRect(s[0] - rr, s[1] - rr, rr * 2, rr * 2);
+  const rr = Math.max(26, pxPerDeg * 4.5), a0 = strength * 0.11 * Math.min(1, 26 / rr) ** 0.5, step = G.set.bandStep;
+  const cool = softGlow(BAND_COOL, 0.12, 1.2), warm = softGlow(BAND_WARM, 0.12, 1.2); // a low peak keeps the profile Gaussian, so the samples blend into a smooth band
+  for (let n = 0; n < GAL_BAND.length; n++) {
+    if (step > 1 && (n >> 2) % step) continue; // every other longitude on low
+    const [x, y, z, b, c] = GAL_BAND[n], s = map(x, y, z); if (!s) continue;
+    ctx.globalAlpha = Math.min(1, a0 * b * step); ctx.drawImage(c > 0.5 ? warm : cool, s[0] - rr, s[1] - rr, rr * 2, rr * 2);
   }
   ctx.restore();
 }
@@ -261,35 +339,54 @@ function eclDir(raDeg, decDeg) { const ra = raDeg * D2R, dec = decDeg * D2R, c =
 function gcPos() { const d = eclDir(GALACTIC_CENTRE.ra, GALACTIC_CENTRE.dec), q = GALACTIC_CENTRE.ly * LY_AU; return [d[0] * q, d[1] * q, d[2] * q]; }
 const PC_AU = 206264.806;
 
-// Face-on illustration of a barred spiral: four logarithmic arms with a 12 degree pitch, drawn once.
-let galaxyArt = null;
-function galaxyImage() {
-  if (galaxyArt) return galaxyArt;
-  const N = 768, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), h = N / 2;
-  g.translate(h, h); g.globalCompositeOperation = 'lighter';
-  const core = g.createRadialGradient(0, 0, 0, 0, 0, h * 0.28); core.addColorStop(0, 'rgba(255,230,190,.9)'); core.addColorStop(0.4, 'rgba(255,210,160,.35)'); core.addColorStop(1, 'rgba(255,200,150,0)');
-  g.fillStyle = core; g.beginPath(); g.arc(0, 0, h * 0.28, 0, Math.PI * 2); g.fill();
-  const disk = g.createRadialGradient(0, 0, 0, 0, 0, h); disk.addColorStop(0, 'rgba(160,170,230,.22)'); disk.addColorStop(0.7, 'rgba(120,130,210,.06)'); disk.addColorStop(1, 'rgba(110,120,200,0)');
-  g.fillStyle = disk; g.beginPath(); g.arc(0, 0, h, 0, Math.PI * 2); g.fill();
-  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const tanP = Math.tan(12 * D2R);
-  for (let arm = 0; arm < 4; arm++) for (let i = 0; i < 4200; i++) {
-    const th = rnd() * 7.9, r = 0.16 * Math.exp(tanP * th) * h, a = th + (arm * Math.PI) / 2 + (rnd() - 0.5) * 0.35;
-    if (r > h * 0.96) continue;
-    const x = Math.cos(a) * r + (rnd() - 0.5) * 10, y = Math.sin(a) * r + (rnd() - 0.5) * 10, br = rnd();
-    g.fillStyle = br > 0.92 ? 'rgba(170,200,255,.55)' : 'rgba(200,205,255,.16)'; g.fillRect(x, y, br > 0.92 ? 2 : 1.4, br > 0.92 ? 2 : 1.4);
+// Face-on illustration of a barred spiral (js/galaxy.js), baked off the main thread at the tier's
+// size. A quick small bake on the main thread fills in until the full one arrives.
+const galaxy = { img: null, n: 0, want: 0, worker: undefined, id: 0, cache: new Map() };
+function galaxyCanvas(rgba, n) { const c = document.createElement('canvas'); c.width = c.height = n; c.getContext('2d').putImageData(new ImageData(rgba, n, n), 0, 0); return c; }
+function requestGalaxy() {
+  const n = G.set.galaxy, count = G.set.stars; galaxy.want = n;
+  if (galaxy.cache.has(n)) { galaxy.img = galaxy.cache.get(n); galaxy.n = n; S.dirty = true; return; }
+  if (!galaxy.img) { const q = bakeGalaxy(256, 6000); galaxy.img = galaxyCanvas(q.rgba, q.n); galaxy.n = q.n; }
+  const done = (rgba, size) => { const c = galaxyCanvas(rgba, size); galaxy.cache.set(size, c); if (galaxy.want === size) { galaxy.img = c; galaxy.n = size; S.dirty = true; } };
+  if (galaxy.worker === undefined) {
+    try { galaxy.worker = new Worker(new URL('./galaxy-worker.js', import.meta.url), { type: 'module' }); galaxy.worker.onmessage = (e) => done(e.data.rgba, e.data.n); galaxy.worker.onerror = () => { galaxy.worker = null; bakeHere(n, count, done); }; }
+    catch { galaxy.worker = null; }
   }
-  g.rotate(0.45); g.fillStyle = 'rgba(255,215,170,.18)'; g.beginPath(); g.ellipse(0, 0, h * 0.2, h * 0.07, 0, 0, Math.PI * 2); g.fill();
-  return (galaxyArt = c);
+  if (galaxy.worker) galaxy.worker.postMessage({ n, stars: count, id: ++galaxy.id });
+  else bakeHere(n, count, done);
 }
+function bakeHere(n, count, done) { setTimeout(() => { const q = bakeGalaxy(n, count); done(q.rgba, q.n); }, 50); }
+// The bulge as layered glows of a flattened, bar-aligned ellipsoid, drawn in 3D so it stays round when the disk is seen at a slant.
+const BULGE = [
+  { a: [0.045, 0.04, 0.036], col: saturate(bvToLinear(0.8), 1.2), peak: 2.2, k: 2.8 }, // the bright nucleus
+  { a: [0.15, 0.1, 0.075], col: saturate(bvToLinear(1.05), 1.3), peak: 0.55, k: 2.6 },
+  { a: [0.28, 0.19, 0.12], col: saturate(bvToLinear(1.3), 1.4), peak: 0.16, k: 2.2 }, // faint outer bulge
+];
+const BAR_ANGLE = -27 * D2R;
 function drawGalaxy(toScreen, alpha) {
   const d = eclDir(GALACTIC_CENTRE.ra, GALACTIC_CENTRE.dec), c = gcPos(), n = eclDir(192.85948, 27.12825); // galactic north pole, J2000
   const u = [-d[0], -d[1], -d[2]], w2 = [n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0]], R = 50000 * LY_AU;
   const o = toScreen(...c, [0, 0, 0]), a = toScreen(c[0] + u[0] * R, c[1] + u[1] * R, c[2] + u[2] * R, [0, 0, 0]), b = toScreen(c[0] + w2[0] * R, c[1] + w2[1] * R, c[2] + w2[2] * R, [0, 0, 0]);
-  const img = galaxyImage(), hN = img.width / 2;
+  const up = toScreen(c[0] + n[0] * R, c[1] + n[1] * R, c[2] + n[2] * R, [0, 0, 0]);
+  if (!galaxy.img) requestGalaxy();
+  const img = galaxy.img, hN = img.width / 2, A = [a[0] - o[0], a[1] - o[1]], B = [b[0] - o[0], b[1] - o[1]], Nv = [up[0] - o[0], up[1] - o[1]];
   ctx.save(); ctx.globalAlpha = alpha; ctx.globalCompositeOperation = 'lighter';
-  ctx.transform((a[0] - o[0]) / hN, (a[1] - o[1]) / hN, (b[0] - o[0]) / hN, (b[1] - o[1]) / hN, o[0], o[1]);
+  ctx.transform(A[0] / hN, A[1] / hN, B[0] / hN, B[1] / hN, o[0], o[1]);
   ctx.drawImage(img, -hN, -hN); ctx.restore();
+  // Bulge: each layer's three semi-axes projected to the screen; the outline of a projected ellipsoid is
+  // the ellipse whose matrix is the square root of the sum of the axes' outer products.
+  const cb = Math.cos(BAR_ANGLE), sb = Math.sin(BAR_ANGLE);
+  const e1 = [cb * A[0] + sb * B[0], cb * A[1] + sb * B[1]], e2 = [-sb * A[0] + cb * B[0], -sb * A[1] + cb * B[1]];
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (const L of BULGE) {
+    const s1 = [e1[0] * L.a[0], e1[1] * L.a[0]], s2 = [e2[0] * L.a[1], e2[1] * L.a[1]], s3 = [Nv[0] * L.a[2], Nv[1] * L.a[2]];
+    const xx = s1[0] ** 2 + s2[0] ** 2 + s3[0] ** 2, yy = s1[1] ** 2 + s2[1] ** 2 + s3[1] ** 2, xy = s1[0] * s1[1] + s2[0] * s2[1] + s3[0] * s3[1];
+    const det = Math.sqrt(Math.max(0, xx * yy - xy * xy)), t = Math.sqrt(xx + yy + 2 * det) || 1;
+    const m = [(xx + det) / t, xy / t, (yy + det) / t], spr = glowSprite(`bulge${L.peak}`, 128, (rho, out) => { const I = L.peak * Math.exp(-L.k * 2.2 * rho ** 0.9) * (1 - smooth(0.75, 1, rho)); out[0] = I * L.col[0]; out[1] = I * L.col[1]; out[2] = I * L.col[2]; });
+    ctx.setTransform(DPR * m[0], DPR * m[1], DPR * m[1], DPR * m[2], DPR * o[0], DPR * o[1]); ctx.globalAlpha = alpha * 0.8;
+    ctx.drawImage(spr, -1, -1, 2, 2);
+  }
+  ctx.restore();
   ctx.globalAlpha = alpha;
   pick(o[0], o[1], 12, { kind: 'galactic-centre' }); label('Galactic centre', o[0], o[1]);
   const sun = toScreen(0, 0, 0, [0, 0, 0]);
@@ -303,16 +400,18 @@ function drawGalaxy(toScreen, alpha) {
 function drawNearStars(toScreen, k, alpha, w, h) {
   if (!S.near) return;
   const nr = S.near, toEcl = F.toEcl.rot, L = S.space.logS, out = [0, 0, 0];
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
   for (let i = 0; i < nr.am.length; i++) {
     rot(toEcl, nr.pos[i * 3] * PC_AU, nr.pos[i * 3 + 1] * PC_AU, nr.pos[i * 3 + 2] * PC_AU, Q); toScreen(Q[0], Q[1], Q[2], out);
     if (out[0] < -4 || out[1] < -4 || out[0] > w + 4 || out[1] > h + 4) continue;
-    const m = nr.am[i], s = Math.max(0.9, 3.2 - (m + 2) * 0.28);
-    ctx.globalAlpha = alpha * Math.max(0.25, Math.min(1, (9 - m) / 8)); ctx.fillStyle = nr.col[i]; ctx.fillRect(out[0] - s / 2, out[1] - s / 2, s, s);
+    // Absolute magnitude sets the light: the Sun's (4.8) shows like a magnitude 2 star here.
+    const m = nr.am[i], s = Math.max(1.5, 3.4 - (m + 2) * 0.25);
+    stars.draw(ctx, out[0], out[1], m * 0.6 - 0.9, nr.col[i], alpha);
     const name = nr.rows[i][6];
-    if (name && L < 6.6) { label(name, out[0], out[1], 'rgba(201,209,240,.8)'); }
+    if (name && L < 6.6) { ctx.globalAlpha = alpha; label(name, out[0], out[1], 'rgba(201,209,240,.8)'); }
     if (name || nr.rows[i][5]) pick(out[0], out[1], s, { kind: 'near', i });
   }
-  ctx.globalAlpha = 1;
+  ctx.restore(); ctx.globalAlpha = 1;
 }
 
 function drawEarthSystem(v, toScreen, k) {
@@ -324,11 +423,15 @@ function drawEarthSystem(v, toScreen, k) {
     const M = toScreen(e[0] + mg[0], e[1] + mg[1], e[2] + mg[2], [0, 0, 0]), rm = Math.max(2.2, (RADIUS_KM.Moon / AU_KM) * k);
     project(v, mg[0] / R_EARTH_AU, mg[1] / R_EARTH_AU, mg[2] / R_EARTH_AU, P);
     if (!hidden(P)) {
-      project(v, ...F.sunDir, Q); litDisc(M[0], M[1], rm, Math.atan2(-Q[1], Q[0]), Q[2], '#e4e6ee', earthshineTint());
+      project(v, ...F.sunDir, Q);
+      const { w: cw, h: ch } = size(), off = M[0] < -rm || M[1] < -rm || M[0] > cw + rm || M[1] > ch + rm;
+      if (off) { /* off screen */ } else if (rm > 3.5) drawSphere(ctx, 'Moon', M[0], M[1], rm, [Q[0], Q[1], Q[2]], DPR, earthshine());
+      else { glowDot(M[0], M[1], rm, [0.8, 0.8, 0.82], 0.5); litDisc(M[0], M[1], rm, Math.atan2(-Q[1], Q[0]), Q[2], '#e4e6ee', earthshineTint()); }
       pick(M[0], M[1], rm, { kind: 'body', name: 'Moon' }); if (Math.hypot(M[0] - E[0], M[1] - E[1]) > 28) label('Moon', M[0], M[1]);
     }
   }
   if (R < 5) {
+    glowDot(E[0], E[1], 3, hexLinear(BODIES.Earth.color), 0.7);
     ctx.fillStyle = BODIES.Earth.color; ctx.beginPath(); ctx.arc(E[0], E[1], 3, 0, Math.PI * 2); ctx.fill();
     if (care) { ctx.strokeStyle = CARE[care]; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(E[0], E[1], 6, 0, Math.PI * 2); ctx.stroke(); }
     pick(E[0], E[1], 4, { kind: 'body', name: 'Earth' }); label('Earth', E[0], E[1]); return;
@@ -347,33 +450,165 @@ function moonPath() {
 }
 
 /** Dark side of the Moon lit by earthshine: brighter when more of the Earth is lit as seen from the Moon. */
+const earthshineK = () => Math.min(1, (reflectedLight(A, 'Moon', F.t)[0]?.lux || 0) / 14);
 function earthshineTint() {
-  const lux = reflectedLight(A, 'Moon', F.t)[0]?.lux || 0, k = Math.min(1, lux / 14);
-  const c = (a, b) => Math.round(a + (b - a) * k); return `rgb(${c(22, 64)},${c(26, 76)},${c(38, 104)})`;
+  const k = earthshineK(), c = (a, b) => Math.round(a + (b - a) * k); return `rgb(${c(22, 64)},${c(26, 76)},${c(38, 104)})`;
+}
+/** The same earthshine as extra light (linear RGB) on the Moon's night side, a little blue from the Earth's sky and oceans. */
+function earthshine() { const k = 0.015 + 0.075 * earthshineK(); return [0.62 * k, 0.75 * k, 1.0 * k]; }
+const dots = new Map();
+/** A small round marker of a CSS colour, drawn as an image so thousands stay cheap. */
+function dotSprite(colour) {
+  const key = `${colour},${DPR}`; let c = dots.get(key); if (c) return c;
+  const n = Math.max(4, Math.round(4 * DPR)); c = document.createElement('canvas'); c.width = c.height = n;
+  const g = c.getContext('2d'); g.fillStyle = colour; g.beginPath(); g.arc(n / 2, n / 2, n / 2 - 0.3, 0, Math.PI * 2); g.fill();
+  dots.set(key, c); return c;
+}
+/** A soft glow around a small point of light, added in light. */
+function glowDot(x, y, r, col, a = 1) {
+  const g = softGlow(col, 1.2, 2.4), R = r * 3.4;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= a; ctx.drawImage(g, x - R, y - R, 2 * R, 2 * R); ctx.restore();
 }
 
 function drawGlobe(v, E, R, care) {
   const [x, y] = E, M = F.fixedToEcl.rot;
   if (S.shape.mode !== 'true' && R > 25 && (S.shape.geoid || S.shape.relief)) { drawShaped(v, x, y, R, care); return; }
   if (care) { const g = ctx.createRadialGradient(x, y, R * 0.98, x, y, R * 1.12); g.addColorStop(0, CARE[care] + 'aa'); g.addColorStop(1, CARE[care] + '00'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, R * 1.12, 0, Math.PI * 2); ctx.fill(); }
-  const oc = ctx.createRadialGradient(x - R * 0.3, y - R * 0.35, R * 0.1, x, y, R); oc.addColorStop(0, '#1a3a6a'); oc.addColorStop(1, '#0b1d3d');
-  ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.fillStyle = oc; ctx.fill();
-  ctx.save(); ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.clip(); ctx.fillStyle = '#3d5a52';
-  for (const ring of S.land) {
-    ctx.beginPath(); let any = false;
-    for (let i = 0; i < ring.length; i += 3) {
-      rot(M, ring[i], ring[i + 1], ring[i + 2], Q); project(v, Q[0], Q[1], Q[2], P);
-      let a = P[0], b = P[1]; if (P[2] < 0) { const m = Math.hypot(a, b) || 1; a /= m; b /= m; } else any = true;
-      i ? ctx.lineTo(x + a * R, y - b * R) : ctx.moveTo(x + a * R, y - b * R);
-    }
-    if (any) ctx.fill();
-  }
+  ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.fillStyle = '#123566'; ctx.fill();
+  ctx.save(); ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.clip(); ctx.fillStyle = '#41604f';
+  S.land.forEach((ring, i) => { if (!S.lakes?.[i]) landRing(ring, M, v, x, y, R, false); });
+  ctx.fillStyle = '#123566'; S.land.forEach((ring, i) => { if (S.lakes?.[i]) landRing(ring, M, v, x, y, R, true); });
   if (S.layers.packRoutes && S.packs.routes.length && R > 30) drawRoutesOnGlobe(v, x, y, R);
   if (R > 25 && ((S.layers.relief && S.shape.relief) || (S.layers.geoid && S.shape.geoid))) { surfaceRaster(v, R, 1, false); ctx.drawImage(S.shape.img, x - R, y - R, R * 2, R * 2); }
+  project(v, ...F.sunDir, Q); const sun = [Q[0], Q[1], Q[2]], N = Math.max(48, Math.min(G.set.globeN, Math.round(R * 2 * DPR)));
+  surfaceLight(v, sun, N);
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(S.glow, 0, 0, N, N, x - R, y - R, R * 2, R * 2); ctx.restore(); // sunglint on the sea, under the clouds
   if (R > 25) drawWeather(v, x, y, R);
-  project(v, ...F.sunDir, Q); shadeMask(Q); ctx.drawImage(S.shade, x - R, y - R, R * 2, R * 2);
+  shadeMask(sun, N); ctx.drawImage(S.shade, x - R, y - R, R * 2, R * 2);
+  if (S.lights) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(S.glow, N, 0, N, N, x - R, y - R, R * 2, R * 2); ctx.restore(); } // city lights on the night side
   ctx.restore();
-  ctx.strokeStyle = care ? CARE[care] : 'rgba(111,182,255,.45)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.stroke();
+  // The atmosphere: blue haze towards the lit limb and a thin glowing rim beyond it.
+  const atm = drawSphereRim(sun, N), Ra = R * atm;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(S.atmo, x - Ra, y - Ra, Ra * 2, Ra * 2); ctx.restore();
+  if (care) { ctx.strokeStyle = CARE[care]; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x, y, R * 1.035, 0, Math.PI * 2); ctx.stroke(); }
+}
+
+let ringBuf = new Float32Array(0);
+/**
+ * Fills one land ring (or, with lake true, one lake cut out of the land) clipped to the visible
+ * hemisphere. The outline is cut where it goes behind the limb, and each place where it leaves is
+ * joined along the limb to the next place where it comes back, going the way that keeps the land
+ * on the same side (Natural Earth rings, as packaged by world-atlas, have the land on their right
+ * as seen from outside the globe).
+ */
+function landRing(ring, M, v, x, y, R, lake) {
+  const n = ring.length / 3; if (ringBuf.length < n * 3) ringBuf = new Float32Array(n * 3);
+  const b = ringBuf; let vis = 0;
+  for (let k = 0; k < n; k++) { const i = lake ? n - 1 - k : k; rot(M, ring[i * 3], ring[i * 3 + 1], ring[i * 3 + 2], Q); project(v, Q[0], Q[1], Q[2], P); b[k * 3] = P[0]; b[k * 3 + 1] = P[1]; b[k * 3 + 2] = P[2]; if (P[2] >= 0) vis++; }
+  if (!vis) return;
+  ctx.beginPath();
+  if (vis === n) { for (let i = 0; i < n; i++) i ? ctx.lineTo(x + b[i * 3] * R, y - b[i * 3 + 1] * R) : ctx.moveTo(x + b[i * 3] * R, y - b[i * 3 + 1] * R); ctx.fill(); return; }
+  const cross = (i, j) => { const t = b[i * 3 + 2] / (b[i * 3 + 2] - b[j * 3 + 2]); return Math.atan2(b[i * 3 + 1] + (b[j * 3 + 1] - b[i * 3 + 1]) * t, b[i * 3] + (b[j * 3] - b[i * 3]) * t); };
+  // Visible runs, each from where the outline comes into view to where it leaves.
+  let first = 0; for (let i = 0; i < n; i++) if (b[i * 3 + 2] >= 0 && b[((i - 1 + n) % n) * 3 + 2] < 0) { first = i; break; }
+  const runs = []; let cur = null;
+  for (let k = 0; k < n; k++) {
+    const i = (first + k) % n, p = (i - 1 + n) % n;
+    if (b[i * 3 + 2] >= 0) { if (b[p * 3 + 2] < 0) runs.push(cur = { a: cross(p, i), from: i, to: i }); cur.to = i; }
+    else if (b[p * 3 + 2] >= 0) cur.b = cross(p, i);
+  }
+  const used = new Uint8Array(runs.length), TAU = Math.PI * 2;
+  for (let s0 = 0; s0 < runs.length; s0++) {
+    if (used[s0]) continue;
+    let j = s0, start = true;
+    while (!used[j]) {
+      used[j] = 1; const r = runs[j];
+      if (start) { ctx.moveTo(x + Math.cos(r.a) * R, y - Math.sin(r.a) * R); start = false; }
+      for (let i = r.from; ; i = (i + 1) % n) { ctx.lineTo(x + b[i * 3] * R, y - b[i * 3 + 1] * R); if (i === r.to) break; }
+      // Along the limb, clockwise on the sky (angle decreasing), to the next place the outline comes back.
+      let best = j, bd = TAU + 1;
+      for (let q = 0; q < runs.length; q++) { const d = (((r.b - runs[q].a) % TAU) + TAU) % TAU; if (d < bd) { bd = d; best = q; } }
+      ctx.arc(x, y, R, -r.b, -(r.b - bd), false);
+      j = best;
+    }
+    ctx.closePath();
+  }
+  ctx.fill();
+}
+
+/** Earth-fixed latitude and longitude (degrees) under a point of the globe's disc (px right, py up, unit radius). */
+function discLatLon(v, M, px, py, out) {
+  const pz = Math.sqrt(Math.max(0, 1 - px * px - py * py)), y1 = px, x1 = -py * v.sp + pz * v.cp, z = py * v.cp + pz * v.sp; // undo the view rotation
+  const ex = x1 * v.cl - y1 * v.sl, ey = x1 * v.sl + y1 * v.cl;
+  const fx = M[0][0] * ex + M[0][1] * ey + M[0][2] * z, fy = M[1][0] * ex + M[1][1] * ey + M[1][2] * z, fz = M[2][0] * ex + M[2][1] * ey + M[2][2] * z; // ecliptic -> Earth-fixed
+  out[0] = Math.asin(Math.max(-1, Math.min(1, fz))) / D2R; out[1] = Math.atan2(fy, fx) / D2R; return out;
+}
+
+/**
+ * Light from the surface into S.glow (two N x N tiles side by side): the Sun's glint on the sea,
+ * where the surface faces halfway between the Sun and the viewer (sea from the ETOPO1 heights below
+ * zero), and city lights on the night side when the Black Marble file is there, dimmed under cloud.
+ */
+function surfaceLight(v, s, N) {
+  const M = F.fixedToEcl.rot, key = `${N},${s.map((a) => a.toFixed(3))},${v.cl.toFixed(4)},${v.sl.toFixed(4)},${v.sp.toFixed(4)},${M[0][0].toFixed(4)},${M[0][1].toFixed(4)},${!!S.lights},${!!S.shape.relief},${S.layers['clouds-total']}`;
+  if (key === S.glowKey) return; S.glowKey = key;
+  if (S.glow.width !== 2 * N || S.glow.height !== N) { S.glow.width = 2 * N; S.glow.height = N; }
+  const g = S.glow.getContext('2d'), img = g.createImageData(2 * N, N), d = img.data, ll = [0, 0], relief = S.shape.relief, lights = S.lights;
+  const hl = Math.hypot(s[0], s[1], s[2] + 1) || 1, h = [s[0] / hl, s[1] / hl, (s[2] + 1) / hl]; // halfway between the Sun and the viewer
+  const step = S.wx.meta ? S.wx.stepAt(F.ms) : null, cloud = lights && step && S.layers['clouds-total'] ? S.wx.field(step, 'clouds-total') : null, wc = [0, 0, 0, 0];
+  for (let j = 0; j < N; j++) {
+    const py = 1 - (2 * (j + 0.5)) / N;
+    for (let i = 0; i < N; i++) {
+      const px = (2 * (i + 0.5)) / N - 1, r2 = px * px + py * py; if (r2 > 1) continue;
+      const pz = Math.sqrt(1 - r2), c = px * s[0] + py * s[1] + pz * s[2], nh = px * h[0] + py * h[1] + pz * h[2];
+      const glint = relief && c > 0 && nh > 0 ? (1.3 * nh ** 320 + 0.05 * nh ** 18) * smooth(0, 0.12, c) : 0, night = lights ? 1 - smooth(-0.1, 0.03, c) : 0;
+      if (glint < 0.0003 && night < 0.01) continue;
+      discLatLon(v, M, px, py, ll);
+      if (glint >= 0.0003) {
+        const sea = smooth(30, -30, sampleGrid(relief, ll[0], ll[1])), I = glint * sea, q = (j * 2 * N + i) * 4;
+        if (I > 0.0002) { d[q] = toneByte(I * 1.0); d[q + 1] = toneByte(I * 0.94); d[q + 2] = toneByte(I * 0.82); d[q + 3] = 255; }
+      }
+      if (night >= 0.01) {
+        let L = sampleCells(lights, ll[0], ll[1]);
+        if (L > 0.02) {
+          if (cloud) { weatherColour('clouds-total', bilinear(cloud, ll[0], ll[1]), 0, wc); L *= 1 - 0.7 * (wc[3] / 255); }
+          const I = L ** 1.3 * 1.8 * night, q = (j * 2 * N + N + i) * 4;
+          d[q] = toneByte(I); d[q + 1] = toneByte(I * 0.68); d[q + 2] = toneByte(I * 0.34); d[q + 3] = 255;
+        }
+      }
+    }
+  }
+  g.putImageData(img, 0, 0);
+}
+
+
+/**
+ * The atmosphere's glow into S.atmo, spanning a little more than the disc: blue haze that thickens
+ * towards the limb on the day side, and a thin rim beyond the limb, brightest towards the Sun and a
+ * ring all round when the Sun is behind the Earth. Returns the image's half-width in Earth radii.
+ */
+function drawSphereRim(s, N) {
+  const ext = 1.07, key = `${N},${s.map((a) => a.toFixed(3))}`;
+  S.atmo ||= document.createElement('canvas');
+  if (key === S.atmoKey) return ext; S.atmoKey = key;
+  const M = Math.round(N * ext); S.atmo.width = S.atmo.height = M;
+  const g = S.atmo.getContext('2d'), img = g.createImageData(M, M), d = img.data, sl = Math.hypot(s[0], s[1]) || 1, back = Math.max(0, -s[2]);
+  for (let j = 0; j < M; j++) {
+    const py = (1 - (2 * (j + 0.5)) / M) * ext;
+    for (let i = 0; i < M; i++) {
+      const px = ((2 * (i + 0.5)) / M - 1) * ext, rho = Math.hypot(px, py), q = (j * M + i) * 4;
+      if (rho > ext) continue;
+      let I;
+      if (rho <= 1) { const z = Math.sqrt(1 - rho * rho), c = px * s[0] + py * s[1] + z * s[2]; I = 0.32 * (1 - z) ** 2.8 * smooth(-0.15, 0.35, c); }
+      else {
+        const toward = ((px * s[0] + py * s[1]) / (rho * sl)) * Math.min(1, sl * 1.4), lit = smooth(-0.4, 0.5, toward) * Math.min(1, sl + Math.max(0, s[2])) + back * (0.6 + 0.4 * smooth(-0.5, 0.5, toward));
+        I = 0.5 * Math.exp(-(rho - 1) / 0.014) * lit;
+      }
+      if (I < 0.002) continue;
+      d[q] = toneByte(I * 0.32); d[q + 1] = toneByte(I * 0.58); d[q + 2] = toneByte(I * 1.0); d[q + 3] = 255;
+    }
+  }
+  g.putImageData(img, 0, 0); return ext;
 }
 
 /**
@@ -428,7 +663,7 @@ function drawWeather(v, x, y, R) {
   const step = S.wx.stepAt(F.ms); if (!step) return;
   const fields = on.map((k) => [k, k === 'wind' ? S.wx.field(step, 'wind-u') : S.wx.field(step, k), k === 'wind' ? S.wx.field(step, 'wind-v') : null]).filter(([, a]) => a);
   if (!fields.length) return;
-  const N = Math.min(220, Math.round(R * 1.2)), cv = S.wxImg; cv.width = cv.height = N;
+  const N = Math.min(G.tier === 'low' ? 150 : 240, Math.round(R * 1.3 * DPR)), cv = S.wxImg; cv.width = cv.height = N;
   const g = cv.getContext('2d'), img = g.createImageData(N, N), d = img.data, M = F.fixedToEcl.rot, c = [0, 0, 0, 0];
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const px = (2 * (i + 0.5)) / N - 1, py = 1 - (2 * (j + 0.5)) / N, r2 = px * px + py * py; if (r2 > 1) continue;
@@ -446,13 +681,20 @@ function drawWeather(v, x, y, R) {
   g.putImageData(img, 0, 0); ctx.imageSmoothingEnabled = true; ctx.drawImage(cv, x - R, y - R, R * 2, R * 2);
 }
 
-function shadeMask(s) {
-  const key = s.map((a) => a.toFixed(3)).join(); if (key === S.shadeKey) return; S.shadeKey = key;
-  const N = S.shade.width, c2 = S.shade.getContext('2d'), img = c2.createImageData(N, N), d = img.data;
+/**
+ * Day and night over the globe: the day side dims towards the terminator as the Sun gets lower, a
+ * soft twilight band with a warm tint where the Sun is just below the horizon (sunlight reaches the
+ * ground until about 6 degrees below it), and night beyond.
+ */
+function shadeMask(s, N) {
+  const key = `${N},${s.map((a) => a.toFixed(3)).join()}`; if (key === S.shadeKey) return; S.shadeKey = key;
+  if (S.shade.width !== N) S.shade.width = S.shade.height = N;
+  const c2 = S.shade.getContext('2d'), img = c2.createImageData(N, N), d = img.data;
   for (let j = 0; j < N; j++) { const yy = 1 - (2 * (j + 0.5)) / N; for (let i = 0; i < N; i++) {
     const xx = (2 * (i + 0.5)) / N - 1, r2 = xx * xx + yy * yy; if (r2 > 1) continue;
-    const c = xx * s[0] + yy * s[1] + Math.sqrt(1 - r2) * s[2], a = c > 0.08 ? 0 : c < -0.08 ? 1 : (0.08 - c) / 0.16, q = (j * N + i) * 4;
-    d[q] = 2; d[q + 1] = 6; d[q + 2] = 18; d[q + 3] = a * 160;
+    const c = xx * s[0] + yy * s[1] + Math.sqrt(1 - r2) * s[2], day = smooth(-0.11, 0.07, c), lam = Math.max(0, c) ** 0.6;
+    const a = (0.6 * (1 - lam)) * day + 0.84 * (1 - day), warm = Math.exp(-(((c + 0.01) / 0.06) ** 2)) * 0.4, q = (j * N + i) * 4;
+    d[q] = 2 + 150 * warm; d[q + 1] = 6 + 52 * warm; d[q + 2] = 18 + 6 * warm; d[q + 3] = a * 255;
   } }
   c2.putImageData(img, 0, 0);
 }
@@ -476,12 +718,12 @@ function drawSatellites(v, E, R, side) {
   for (const sg of S.sats.values()) {
     if (!S.layers[sg.key]) continue;
     const sl = sg.key === 'starlink', sz = sl ? 1.3 : 2.6;
-    ctx.fillStyle = SAT_GROUPS[sg.key]; ctx.globalAlpha = (sl ? 0.6 : 1) * (side < 0 ? 0.5 : 1);
+    const dot = dotSprite(SAT_GROUPS[sg.key]); ctx.globalAlpha = (sl ? 0.6 : 1) * (side < 0 ? 0.5 : 1);
     for (let i = 0; i < sg.recs.length; i++) {
       if (!sg.ok[i]) continue;
       rot(M, sg.pos[i * 3] / EARTH_KM, sg.pos[i * 3 + 1] / EARTH_KM, sg.pos[i * 3 + 2] / EARTH_KM, Q); project(v, Q[0], Q[1], Q[2], P);
       if ((P[2] >= 0) !== (side > 0) || (side < 0 && hidden(P))) continue;
-      const sx = E[0] + P[0] * R, sy = E[1] - P[1] * R; ctx.fillRect(sx - sz / 2, sy - sz / 2, sz, sz);
+      const sx = E[0] + P[0] * R, sy = E[1] - P[1] * R; ctx.drawImage(dot, sx - sz / 2, sy - sz / 2, sz, sz);
       if (!sl) pick(sx, sy, 3, { kind: 'sat', g: sg, i });
     }
   }
@@ -502,55 +744,84 @@ function drawSky() {
     if (Z < -0.6) return null; const q = 2 / (1 + Z); return [cx + X * q * scale, cy - Y * q * scale];
   };
   const sunAlt = F.sunHor.alt, dark = S.layers.daylight && ATMOSPHERES[S.obsBody] ? Math.max(0, Math.min(1, -sunAlt / 12)) : 1;
-  skyBackground(B, w, h, scale, sunAlt);
+  skyBackground(B, w, h, scale, sunAlt); F.skyDark = dark;
+  const air = ATMOSPHERES[S.obsBody] && !ATMOSPHERES[S.obsBody].overcast;
   if (dark > 0.05) {
     const r = F.toHor.rot, st = S.stars;
     if (S.layers.milkyway) drawGalacticBand((x, y, z) => { rot(r, x, y, z, Q); return Q[2] < 0 ? null : proj(Q[0], Q[1], Q[2]); }, dark * 1.3, scale * D2R);
-    if (st && S.layers.stars) for (let i = 0; i < st.mag.length; i++) {
-      rot(r, st.v[i * 3], st.v[i * 3 + 1], st.v[i * 3 + 2], Q); if (Q[2] < 0) continue;
-      const p = proj(Q[0], Q[1], Q[2]); if (!p || p[0] < -5 || p[1] < -5 || p[0] > w + 5 || p[1] > h + 5) continue;
-      const m = st.mag[i], a = Math.max(0.12, Math.min(1, (6.3 - m) / 5)) * dark, s = Math.max(1, 3.2 - m * 0.45);
-      if (a < 0.05) continue;
-      ctx.globalAlpha = a; ctx.fillStyle = st.col[i]; ctx.beginPath(); ctx.arc(p[0], p[1], s / 2, 0, Math.PI * 2); ctx.fill();
-      const hip = st.rows[i][0], pn = S.layers.packStars ? S.packs.starNames.get(hip) : null;
-      const nm = pn ? pn.record.name_ar : m < 1.6 && st.names[hip] ? st.names[hip][0] : null;
-      if (nm) { ctx.globalAlpha = dark; label(nm, p[0], p[1], pn ? '#f2c46d' : '#9aa3c7'); }
-      if (m < 4.5 || pn) pick(p[0], p[1], s, { kind: 'star', i });
+    // Twinkling: the air bends starlight, more near the horizon where the path through it is longer. Off with reduced motion and where there is no air.
+    const tw = twinkleOn() ? performance.now() / 1000 : 0;
+    if (st && S.layers.stars) {
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < st.mag.length; i++) {
+        rot(r, st.v[i * 3], st.v[i * 3 + 1], st.v[i * 3 + 2], Q); if (Q[2] < 0) continue;
+        const p = proj(Q[0], Q[1], Q[2]); if (!p || p[0] < -20 || p[1] < -20 || p[0] > w + 20 || p[1] > h + 20) continue;
+        const m = st.mag[i], ext = air ? 0.25 / Math.max(0.06, Q[2]) - 0.25 : 0; // extinction in magnitudes, about 0.25 per air mass
+        let k = dark;
+        if (tw) { const amp = 0.12 + 0.4 * (1 - Q[2]) ** 3, ph = i * 2.399; k *= 1 + amp * (0.6 * Math.sin(tw * (7 + (i % 7)) + ph) + 0.4 * Math.sin(tw * (13.3 + (i % 5)) + ph * 1.7)); }
+        if (!stars.draw(ctx, p[0], p[1], m + ext, st.col[i], k)) continue;
+        const hip = st.rows[i][0], pn = S.layers.packStars ? S.packs.starNames.get(hip) : null;
+        const nm = pn ? pn.record.name_ar : m < 1.6 && st.names[hip] ? st.names[hip][0] : null;
+        if (nm) { ctx.globalAlpha = dark; label(nm, p[0], p[1], pn ? '#f2c46d' : '#9aa3c7'); }
+        if (m < 4.5 || pn) pick(p[0], p[1], Math.max(1, 3.2 - m * 0.45), { kind: 'star', i });
+      }
+      ctx.restore();
     }
     ctx.globalAlpha = 1;
   }
   if (F.satOn && F.onEarth) {
     const [, lat, lon] = S.obs || PLACES[S.place], gd = { latitude: lat * D2R, longitude: lon * D2R, height: 0 };
     for (const sg of S.sats.values()) {
-      if (!S.layers[sg.key]) continue; ctx.fillStyle = SAT_GROUPS[sg.key];
+      if (!S.layers[sg.key]) continue; const dot = dotSprite(SAT_GROUPS[sg.key]);
       for (let i = 0; i < sg.recs.length; i++) {
         if (!sg.ok[i]) continue;
         const la = ecfToLookAngles(gd, { x: sg.pos[i * 3], y: sg.pos[i * 3 + 1], z: sg.pos[i * 3 + 2] }); if (la.elevation < 0) continue;
         const p = proj(...horVec(la.azimuth / D2R, la.elevation / D2R)); if (!p) continue;
-        ctx.fillRect(p[0] - 1.5, p[1] - 1.5, 3, 3); if (sg.key !== 'starlink') pick(p[0], p[1], 3, { kind: 'sat', g: sg, i });
+        ctx.drawImage(dot, p[0] - 1.6, p[1] - 1.6, 3.2, 3.2); if (sg.key !== 'starlink') pick(p[0], p[1], 3, { kind: 'sat', g: sg, i });
       }
     }
   }
-  for (const b of ['Mercury', 'Venus', 'Earth', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Moon', 'Sun']) {
+  for (const b of ['Sun', 'Mercury', 'Venus', 'Earth', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Moon']) {
+    if (b === 'Mercury') applyBloom(); // after the stars and the Sun, before the lit bodies
     if (b === S.obsBody) continue;
     if ((b === 'Moon' && !S.layers.moon) || (b !== 'Moon' && b !== 'Sun' && !S.layers.planets)) continue;
     const hz = b === 'Sun' ? F.sunHor : horOf(b); if (hz.alt < -1) continue;
     const p = proj(...horVec(hz.az, hz.alt)); if (!p) continue;
-    if (b === 'Sun') { const g = ctx.createRadialGradient(p[0], p[1], 0, p[0], p[1], 40); g.addColorStop(0, 'rgba(255,236,190,1)'); g.addColorStop(0.2, 'rgba(255,220,150,.5)'); g.addColorStop(1, 'rgba(255,200,120,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p[0], p[1], 40, 0, Math.PI * 2); ctx.fill(); }
+    // Direction to the Sun as light on a disc: towards the Sun's place on screen, tilted by the phase angle.
+    let lr = 0; // label offset for bodies drawn as discs
+    const sunLight = () => { const sp = proj(...horVec(F.sunHor.az, F.sunHor.alt)) || [p[0] + 1, p[1]], an = Math.atan2(sp[1] - p[1], sp[0] - p[0]), ph = phaseAngle(b) * D2R; return [Math.cos(an) * Math.sin(ph), -Math.sin(an) * Math.sin(ph), Math.cos(ph)]; };
+    if (b === 'Sun') drawSun(ctx, p[0], p[1], Math.max(2.5, (0.2666 / Math.max(0.3, A.HelioVector(S.obsBody, F.t).Length())) * D2R * scale * 2), 1.4, air ? 0.3 + 0.7 * dark : 1); // 0.2666 deg: the Sun's angular radius at 1 AU
     else if (b === 'Moon') {
-      const r = Math.max(6, (F.onEarth ? 0.26 : 0.05) * D2R * scale * 2), sp = proj(...horVec(F.sunHor.az, F.sunHor.alt)) || [p[0] + 1, p[1]];
-      litDisc(p[0], p[1], r, Math.atan2(sp[1] - p[1], sp[0] - p[0]), Math.cos(phaseAngle(b) * D2R), '#eef0f6', 'rgba(30,34,50,.9)');
+      const r = Math.max(6, (F.onEarth ? 0.26 : 0.05) * D2R * scale * 2), lit = (1 + Math.cos(phaseAngle(b) * D2R)) / 2; lr = r;
+      if (air && F.onEarth) glowDot(p[0], p[1], r * 0.9, [0.75, 0.8, 0.95], (0.08 + 0.3 * lit) * dark); // moonlight scattered by the air around the Moon
+      // The Moon hides the stars behind it, but in a bright sky the air in front shows over its dark side, so its light is added to the sky.
+      ctx.save(); ctx.globalAlpha = air ? dark : 1; ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(p[0], p[1], r * 0.97, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'lighter'; drawSphere(ctx, 'Moon', p[0], p[1], r, sunLight(), DPR, F.onEarth ? earthshine() : null, 1.5); ctx.restore();
     } else if (b === 'Earth' && S.obsBody === 'Moon') {
-      const r = Math.max(8, 0.95 * D2R * scale * 2), sp = proj(...horVec(F.sunHor.az, F.sunHor.alt)) || [p[0] + 1, p[1]];
-      litDisc(p[0], p[1], r, Math.atan2(sp[1] - p[1], sp[0] - p[0]), Math.cos(phaseAngle(b) * D2R), '#9cc6ff', 'rgba(20,30,60,.95)');
-    } else { ctx.fillStyle = BODIES[b].color; ctx.beginPath(); ctx.arc(p[0], p[1], 3, 0, Math.PI * 2); ctx.fill(); }
-    pick(p[0], p[1], b === 'Moon' ? 10 : 4, { kind: 'body', name: b }); label(b, p[0], p[1], '#e6e9f7');
+      lr = Math.max(8, 0.95 * D2R * scale * 2); drawSphere(ctx, 'Earth', p[0], p[1], lr, sunLight(), DPR);
+    } else drawPlanet(b, p[0], p[1], 2.6, [0, 0, 1], b === 'Saturn' ? skySaturnPole(proj, p, hz) : null);
+    pick(p[0], p[1], b === 'Moon' ? Math.max(10, lr) : 4, { kind: 'body', name: b }); label(b, p[0] + lr * 0.75, p[1] - lr * 0.75, '#e6e9f7');
   }
   ctx.beginPath(); let hz = false;
   for (let az = 0; az <= 360; az += 1) { const p = proj(...horVec(az, 0)); if (!p) { hz = false; continue; } hz ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]); hz = true; }
   ctx.strokeStyle = 'rgba(160,170,200,.35)'; ctx.lineWidth = 1.5; ctx.stroke();
-  ctx.font = '600 13px Inter, system-ui, sans-serif'; ctx.fillStyle = '#f2c46d';
-  for (const [n, az] of [['N', 0], ['E', 90], ['S', 180], ['W', 270]]) { const p = proj(...horVec(az, 0)); if (p) ctx.fillText(n, p[0] - 4, p[1] + 18); }
+  ctx.globalAlpha = 1;
+  for (const [n, az] of [['N', 0], ['E', 90], ['S', 180], ['W', 270]]) { const p = proj(...horVec(az, 0)); if (p) label(n, p[0], p[1], '#f2c46d', '600 13px Inter, system-ui, sans-serif', -4, 18); }
+}
+let bloomed = false;
+/** The bloom pass on High, once per frame, over what has been drawn so far (stars, glows, the Sun). */
+function applyBloom() { if (bloomed) return; bloomed = true; if (G.set.bloom) bloom.apply(ctx, canvas, S.mode === 'sky' ? 0.5 * (0.3 + 0.7 * (F.skyDark ?? 1)) : 0.65, S.mode === 'sky' ? 3 : 2); }
+const twinkleOn = () => !reduced && S.mode === 'sky' && ATMOSPHERES[S.obsBody] && !ATMOSPHERES[S.obsBody].overcast;
+
+/** Saturn's ring plane as seen in the sky: its pole carried into the horizon frame and onto the screen around the planet. */
+function skySaturnPole(proj, p, hz) {
+  const pole = rot(F.toHor.rot, ...SATURN_POLE, [0, 0, 0]), d = horVec(hz.az, hz.alt), k = pole[0] * d[0] + pole[1] * d[1] + pole[2] * d[2];
+  const off = [d[0] + 0.002 * (pole[0] - k * d[0]), d[1] + 0.002 * (pole[1] - k * d[1]), d[2] + 0.002 * (pole[2] - k * d[2])], q = proj(...off);
+  if (!q) return null;
+  const sx = q[0] - p[0], sy = -(q[1] - p[1]), sl = Math.hypot(sx, sy) || 1, inPlane = Math.sqrt(Math.max(0, 1 - k * k));
+  const toSun = directionTo(A, 'Saturn', 'Sun', F.t), toObs = directionTo(A, 'Saturn', S.obsBody, F.t), pe = SATURN_POLE;
+  const sunSide = Math.sign(pe[0] * toSun[0] + pe[1] * toSun[1] + pe[2] * toSun[2]) === Math.sign(pe[0] * toObs[0] + pe[1] * toObs[1] + pe[2] * toObs[2]);
+  return { pole: [(sx / sl) * inPlane, (sy / sl) * inPlane, -k], sunSide };
 }
 
 /** Phase angle (degrees) of a body seen from the current observer body. */
@@ -761,6 +1032,14 @@ const LAYER_GROUPS = () => [
 const openGroups = new Set(['Space', 'Satellites']);
 function renderLayers() {
   const box = $('layers'); box.textContent = '';
+  { // Graphics: Auto follows the device and the frame rate; the choice is kept on this device.
+    const sec = document.createElement('section'), head = document.createElement('div'), row = document.createElement('label'), note = document.createElement('p');
+    head.className = 'lg-head lg-fixed'; head.textContent = 'Graphics';
+    row.className = 'lr sc'; row.innerHTML = `<span>Quality</span><select id="graphics" aria-label="Graphics quality">${PRESETS.map((k) => `<option value="${k}"${k === G.preset ? ' selected' : ''}>${PRESET_LABEL[k]}</option>`).join('')}</select>`;
+    row.querySelector('select').addEventListener('change', (e) => setPreset(e.target.value));
+    note.className = 'lg-note'; note.innerHTML = 'Auto picks from this device and steps down when frames run slow. High adds glow and many more stars; Low keeps phones smooth. <span id="graphics-now"></span>';
+    const list = document.createElement('div'); list.className = 'lg-list'; list.append(row, note); sec.append(head, list); box.append(sec);
+  }
   for (const [group, items] of LAYER_GROUPS()) {
     const sec = document.createElement('section'), head = document.createElement('button'), list = document.createElement('div');
     head.type = 'button'; head.className = 'lg-head'; head.textContent = group; head.setAttribute('aria-expanded', String(openGroups.has(group)));
@@ -782,7 +1061,7 @@ function renderLayers() {
     if (group === 'Earth care') { const ul = document.createElement('ul'); ul.id = 'care-list'; ul.className = 'care-list'; const sc = document.createElement('label'); sc.className = 'lr sc'; sc.innerHTML = '<span>Projection scenario</span>'; sc.append($('scenario')); list.append(sc, ul); }
     sec.append(head, list); box.append(sec);
   }
-  renderCare();
+  renderCare(); syncGraphics();
 }
 function renderCredits() {
   const p = $('pack-state');
@@ -948,22 +1227,35 @@ $('body').addEventListener('change', (e) => {
 for (const id of ['blat', 'blon']) $(id).addEventListener('change', () => { S.bodyLat = Math.max(-90, Math.min(90, +$('blat').value || 0)); S.bodyLon = ((+$('blon').value || 0) % 360 + 540) % 360 - 180; S.bgKey = ''; renderLight(); S.dirty = true; });
 
 // ---------- loop ----------
+setPreset(G.preset);
 new ResizeObserver(resize).observe(canvas);
-let lastCare = 0, lastInfo = 0, lastDraw = 0;
+let lastCare = 0, lastInfo = 0, lastDraw = 0, lastRaf = 0, drewLast = false;
 function frame(now) {
   requestAnimationFrame(frame);
-  if (document.hidden) return;
+  if (document.hidden) { drewLast = false; return; }
+  const gap = now - lastRaf; lastRaf = now;
   if (anim) { const p = Math.max(0, Math.min(1, (now - anim.t0) / anim.d)), q = p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2; S.space.logS = anim.from + (anim.to - anim.from) * q; if (p >= 1) { anim = null; syncZoom(); } S.dirty = true; }
-  const due = !clock.paused && (clock.rate !== 1 ? now - lastDraw > 33 : now - lastDraw > 1000);
-  if (!S.dirty && !due) return;
+  const due = (!clock.paused && (clock.rate !== 1 ? now - lastDraw > 33 : now - lastDraw > 1000)) || (twinkleOn() && now - lastDraw > G.set.twinkleMs);
+  if (!S.dirty && !due) { drewLast = false; return; }
+  const t0 = performance.now(), continuous = drewLast && S.dirty; bloomed = false;
   lastDraw = now; updateAstro(clock.t); S.picks = [];
   const { w, h } = size(); ctx.clearRect(0, 0, w, h);
   if (S.mode === 'space') drawSpace(); else drawSky();
+  applyBloom();
+  if (!S.gated) {
+    const text = stamp(new Date(clock.t), tz) + (clock.live ? '' : ' · simulated');
+    hctx.font = '600 11px ui-monospace, "SF Mono", Menlo, Consolas, monospace';
+    const tw = hctx.measureText(text).width; ctx.globalAlpha = 1;
+    labelBox(w - tw - 22, h - 30, tw + 14, 20);
+    label(text, w - tw - 15, h - 16, '#e8ecf8', hctx.font, 0, 0);
+    if (!F.satOn && S.sats.size) label(`Satellites show within ${SAT_DAYS} days of their orbital data.`, 16, h - 16, '#9aa3c7', '500 12px Inter, system-ui, sans-serif', 0, 0);
+  }
+  flushLabels();
+  // Frame cost for the governor: the drawing time, or the time between frames when drawing every frame and frames are being dropped.
+  const cost = performance.now() - t0;
+  if (G.gov) { const t = G.gov.sample(continuous && gap > 25 ? Math.max(cost, gap) : cost, now); if (t) setTier(t); }
+  drewLast = true;
   if (S.gated) return;
-  const text = stamp(new Date(clock.t), tz) + (clock.live ? '' : ' · simulated');
-  ctx.font = '600 11px ui-monospace, "SF Mono", Menlo, Consolas, monospace';
-  const tw = ctx.measureText(text).width; ctx.fillStyle = 'rgba(5,8,20,.66)'; ctx.fillRect(w - tw - 22, h - 30, tw + 14, 20); ctx.fillStyle = '#e8ecf8'; ctx.fillText(text, w - tw - 15, h - 16);
-  if (!F.satOn && S.sats.size) { ctx.font = '500 12px Inter, system-ui, sans-serif'; ctx.fillStyle = '#9aa3c7'; ctx.fillText(`Satellites show within ${SAT_DAYS} days of their orbital data.`, 16, h - 16); }
   S.dirty = false; syncTimeline(); syncRate();
   if (now - lastCare > 1000) { lastCare = now; renderCare(); }
   if (now - lastInfo > 1000) { lastInfo = now; if (S.selected) renderInfo(); renderLight(); }

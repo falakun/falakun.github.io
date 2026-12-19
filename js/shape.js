@@ -79,3 +79,16 @@ export function slope(relief, lat, lon, radius = WGS84.a) {
   const n = (sampleGrid(relief, lat + d, lon) - sampleGrid(relief, lat - d, lon)) / (2 * m);
   return [e, n];
 }
+
+/** Night lights PNG (grey, cell-centred, column 0 at 180W, row 0 at 90N) to a grid of 0..1. */
+export function lightsGrid(rgba, w, h) {
+  const v = new Float32Array(w * h); for (let i = 0; i < v.length; i++) v[i] = rgba[i * 4] / 255;
+  return { values: v, w, h };
+}
+/** Bilinear value of a cell-centred global grid at a latitude and longitude in degrees. */
+export function sampleCells(g, lat, lon) {
+  const x = ((((lon + 180) % 360) + 360) % 360) / 360 * g.w - 0.5, y = Math.max(0, Math.min(g.h - 1, (90 - lat) / 180 * g.h - 0.5));
+  const x0 = Math.floor(x), fx = x - x0, y0 = Math.floor(y), fy = y - y0, y1 = Math.min(g.h - 1, y0 + 1);
+  const X0 = ((x0 % g.w) + g.w) % g.w, X1 = (X0 + 1) % g.w, v = g.values, w = g.w;
+  return (v[y0 * w + X0] * (1 - fx) + v[y0 * w + X1] * fx) * (1 - fy) + (v[y1 * w + X0] * (1 - fx) + v[y1 * w + X1] * fx) * fy;
+}

@@ -135,3 +135,6 @@ body[data-gate="on"] #view { pointer-events: none; }
 .legal:hover .cite-tip, .legal:focus-within .cite-tip, .legal.open .cite-tip { opacity: 1; pointer-events: auto; }
 @media (max-width: 899px) { .legal { right: var(--r); bottom: calc(var(--b) + 118px); font-size: 10px; white-space: nowrap; } }
 @media (prefers-reduced-motion: reduce) { .cite-tip { transition: none; } }
+#hud { position: fixed; inset: 0; width: 100vw; height: 100dvh; display: block; pointer-events: none; z-index: 1; }
+.lg-head.lg-fixed { cursor: default; }
+.lg-head.lg-fixed::after { content: none; }

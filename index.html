@@ -22,6 +22,7 @@
 </head>
 <body data-mode="space" data-gate="on">
   <canvas id="view" role="img" aria-label="Live view of space and the sky. Drag to turn, scroll or pinch to zoom, tap an object for its facts."></canvas>
+  <canvas id="hud" aria-hidden="true"></canvas>
 
   <div id="gate" class="gate">
     <button type="button" id="enter" class="kun"><span class="ar" lang="ar" dir="rtl">كُن فَيَكُونُ</span><span>Kun fayakūn</span></button>
@@ -118,10 +119,12 @@
       <li>Sun, Moon and planet positions: <a href="https://github.com/cosinekitty/astronomy">Astronomy Engine</a> (MIT licence).</li>
       <li>Satellites: orbital elements from <a href="https://celestrak.org/">CelesTrak</a>, propagated with SGP4 by satellite.js (MIT licence).<span id="sat-credit"></span></li>
       <li>Stars: <a href="https://www.cosmos.esa.int/web/hipparcos">Hipparcos catalogue</a> (ESA) via d3-celestial (BSD-3-Clause); nearby stars in 3D from the <a href="https://github.com/astronexus/HYG-Database">HYG Database v4.1</a> (CC BY-SA 4.0, file data/near-stars.json).</li>
-      <li>Milky Way: band from the IAU galactic coordinate frame; the face-on disk is an illustration. Galactic centre distance: GRAVITY Collaboration (2019).</li>
+      <li>Milky Way: band from the IAU galactic coordinate frame; the face-on disk is an illustration drawn from a density-wave model of a barred spiral. Galactic centre distance: GRAVITY Collaboration (2019).</li>
+      <li>Star colours: B−V to temperature after Ballesteros (2012), then the colour of a blackbody at that temperature; bright light is rolled off with a curve fitted to the ACES film look (Narkowicz 2015). Saturn's ring sizes: NASA Saturn Fact Sheet.</li>
       <li>Weather: <a href="https://www.nco.ncep.noaa.gov/pmb/products/gfs/">NOAA NCEP Global Forecast System (GFS)</a>, 1.0°, public domain.<span id="wx-credit"></span></li>
       <li>Sky colours: single-scattering model with Earth coefficients from Bruneton and Neyret (2008); other bodies use simplified models, named in the Light planner. Rotation: IAU WGCCRE 2015 elements. Albedos, radii and scale heights: NASA fact sheets.</li>
       <li>Earth: land outlines from <a href="https://www.naturalearthdata.com/">Natural Earth</a> (public domain).</li>
+      <li>City lights on the night side: <a href="https://earthobservatory.nasa.gov/features/NightLights">NASA Earth Observatory Black Marble 2016</a>, from Suomi NPP VIIRS (public domain), shown once the map has been fetched into the site.</li>
       <li>Earth shape: WGS84 ellipsoid; geoid heights from the NGA <a href="https://earth-info.nga.mil/">EGM96</a> model, sampled with egm96-universal (MIT licence); relief and sea floor from <a href="https://www.ncei.noaa.gov/products/etopo-global-relief-model">NOAA ETOPO1</a> (public domain), via NOAA CoastWatch ERDDAP.</li>
       <li>Moon and Mars relief: <a href="https://pds-geosciences.wustl.edu/missions/lro/lola.htm">NASA LRO LOLA</a> (LDEM_4) and <a href="https://pds-geosciences.wustl.edu/missions/mgs/megdr.html">NASA MGS MOLA</a> (MEGDR), public domain, from the NASA PDS Geosciences Node. Colours follow height, not true colour.</li>
       <li>Earth care: <a href="https://data.giss.nasa.gov/gistemp/">NASA GISTEMP v4</a>, <a href="https://gml.noaa.gov/ccgg/trends/">NOAA GML</a>, <a href="https://doi.org/10.5904/wgms-fog-2026-02-10">WGMS</a>, <a href="https://www.star.nesdis.noaa.gov/socd/lsa/SeaLevelRise/">NOAA Laboratory for Satellite Altimetry</a>, packaged by <a href="https://github.com/datasets">github.com/datasets</a>; projections from <a href="https://www.ipcc.ch/report/ar6/wg1/chapter/summary-for-policymakers/">IPCC AR6 WGI</a>; scale from the <a href="https://unfccc.int/sites/default/files/english_paris_agreement.pdf">Paris Agreement</a>.</li>
