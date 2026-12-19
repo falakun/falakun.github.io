@@ -126,3 +126,5 @@ body[data-gate="on"] #view { pointer-events: none; }
 .mini { margin: 6px 0 10px; }
 .mini canvas { display: block; width: 220px; height: 220px; margin: 0 auto; border-radius: 50%; }
 .mini figcaption { font-size: 11.5px; color: var(--muted); text-align: center; margin-top: 4px; }
+.notice { font-size: 11px; color: var(--muted); margin: 6px 0 0; }
+.ts-box { position: fixed; z-index: 9; left: 50%; bottom: 96px; transform: translateX(-50%); }

@@ -9,6 +9,7 @@ import { EARTH_KM, lonLatToVec, viewOf, project, hidden, stamp } from './globe.j
 import { Clock, RATES, RATE_LABEL, yearOf, rot, sample, careBand, fixedToEcliptic } from './sim.js';
 import { BODIES, PLANETS, RADIUS_KM, PERIOD_DAYS, GALACTIC_CENTRE, galToEq, SOURCES } from './facts.js';
 import { loadPacks, indexRecords } from './packs.js';
+import * as DATA from './data.js';
 import { OBSERVER_BODIES, localFrame, horizonRotation, azAlt, directionTo, reflectedLight, NOT_MODELLED } from './bodies.js';
 import { ATMOSPHERES, skyRadiance, tone } from './atmo.js';
 import { earthDay, moonFacts, moonlightOnEarth, bodyDay, toCsv, toIcs } from './light.js';
@@ -75,6 +76,7 @@ async function loadAll() {
     getJSON('data/impact.json').then((d) => { S.impact = d; renderCare(); }),
     getJSON('data/sats-nav.json').then(addSats),
     S.wx.load().catch(() => {}),
+    DATA.configure(),
     getPixels('data/geoid.png').then(({ rgba, w, h }) => { S.shape.geoid = geoidGrid(rgba, w, h); }).catch(() => {}),
     getPixels('data/relief/earth.png').then(({ rgba, w, h }) => { S.shape.relief = reliefGrid(rgba, w, h); }).catch(() => {}),
   ]);
@@ -650,7 +652,7 @@ function select(obj) { S.selected = obj; renderInfo(); S.dirty = true; }
 function renderInfo() {
   const box = $('info'), o = S.selected;
   if (!o) { box.hidden = true; return; }
-  let title = '', live = [], fixed = [], src = [], objId = null;
+  let title = '', live = [], fixed = [], src = [], objId = null, extra = '';
   const t = A.MakeTime(new Date(clock.t));
   if (o.kind === 'body') {
     const b = o.name; title = b; objId = b.toLowerCase(); fixed = BODIES[b].facts; src = [BODIES[b].source, SOURCES.ephemeris];
@@ -668,6 +670,8 @@ function renderInfo() {
     const [hip, ra, dec, mag] = S.stars.rows[o.i], nm = S.stars.names[hip];
     title = nm ? nm[0] : `HIP ${hip}`; objId = `hip:${hip}`;
     live = [['Catalogue', `HIP ${hip}`], ['Magnitude', mag.toFixed(2)], ['Constellation', A.Constellation(ra / 15, dec).name]]; src = [SOURCES.hipparcos];
+    const st = item(`/v1/star/${hip}`, renderInfo);
+    if (st?.data?.arabic) { const a = st.data.arabic; extra = `<section class="pk"><p class="ar" lang="ar" dir="rtl">${esc(a.script)}</p><p>${esc(a.transliteration)}${a.meaning ? `: ${esc(a.meaning)}` : ''}</p><p class="cite">${esc(st.data.sources.join(', '))}</p>${noticeHtml(st)}</section>`; }
   } else if (o.kind === 'near') {
     const [x, y, z, am, , hip, name] = S.near.rows[o.i], d = Math.hypot(x, y, z);
     title = name || `HIP ${hip}`; objId = hip ? `hip:${hip}` : null;
@@ -683,11 +687,21 @@ function renderInfo() {
   const items = o.kind === 'event' ? [{ record: o.record, type: 'timeline' }] : S.packs.byObject.get(objId) || [];
   const tb = o.kind === 'body' && TERRAIN_SOURCE[o.name] ? o.name : null, tg = tb ? terrainOf(tb) : null;
   const mini = tg ? `<figure class="mini"><canvas width="440" height="440" aria-label="${esc(tb)} as seen from Earth now"></canvas><figcaption>As seen from Earth now, north up. Shaded relief from ${TERRAIN_SOURCE[tb]}.</figcaption></figure>` : '';
-  box.innerHTML = `<button type="button" class="x" aria-label="Close">×</button><h2>${esc(title)}</h2>${mini}<dl>${rows(live)}${rows(fixed)}</dl>${items.map(packHtml).join('')}<p class="src">${src.filter(Boolean).map(srcLink).join(' · ')}</p>`;
+  box.innerHTML = `<button type="button" class="x" aria-label="Close">×</button><h2>${esc(title)}</h2>${mini}<dl>${rows(live)}${rows(fixed)}</dl>${extra}${items.map(packHtml).join('')}<p class="src">${src.filter(Boolean).map(srcLink).join(' · ')}</p>`;
   box.querySelector('.x').addEventListener('click', () => select(null));
   if (tg) drawBodyGlobe(box.querySelector('.mini canvas'), tb, tg, t);
   box.hidden = false;
 }
+
+// ---------- items from the Falakun data service ----------
+const remote = new Map();
+/** One item from the data service, fetched once per visit; re-renders when it arrives. */
+function item(path, redraw) {
+  if (!DATA.enabled()) return null;
+  if (!remote.has(path)) { remote.set(path, 'loading'); DATA.get(path).then((j) => { remote.set(path, j); redraw(); }); }
+  const v = remote.get(path); return v === 'loading' ? null : v;
+}
+const noticeHtml = (j) => `<p class="notice">${esc(j.notice)}</p>`;
 
 // ---------- Moon and Mars terrain ----------
 const TERRAIN_SOURCE = { Moon: 'NASA LRO LOLA', Mars: 'NASA MGS MOLA' };
@@ -897,7 +911,14 @@ function renderLight() {
     row('Next perigee', `${stamp(mf.perigee.t, pl.zone)}, ${Math.round(mf.perigee.km).toLocaleString('en')} km`); row('Next apogee', `${stamp(mf.apogee.t, pl.zone)}, ${Math.round(mf.apogee.km).toLocaleString('en')} km`);
     row('Next lunar eclipse', `${mf.lunarEclipse.kind}, ${stamp(mf.lunarEclipse.t, pl.zone)}`); row('Next solar eclipse', `${mf.solarEclipse.kind}, ${stamp(mf.solarEclipse.t, 'UTC')}`);
     if (mf.localSolarEclipse) row('Next solar eclipse here', `${mf.localSolarEclipse.kind}, ${stamp(mf.localSolarEclipse.t, pl.zone)}`);
-    html += `<dl>${rows.join('')}</dl><p class="lp-actions"><button type="button" class="link" id="exp-csv">Download CSV</button> <button type="button" class="link" id="exp-ics">Add to calendar (.ics)</button></p>`;
+    const dd = item(`/v1/day?lat=${pl.lat.toFixed(3)}&lon=${pl.lon.toFixed(3)}&t=${new Date(Math.floor(clock.t / 3.6e6) * 3.6e6).toISOString()}`, renderLight);
+    if (dd?.data) {
+      const hj = dd.data.hijri, pt = dd.data.prayer.times, q = dd.data.qibla;
+      rows.push(`<div><dt>Hijri date</dt><dd>${hj.day} ${esc(hj.monthLatin)} ${hj.year} <span lang="ar" dir="rtl">${esc(hj.monthArabic)}</span></dd></div>`);
+      for (const [k, label] of [['fajr', 'Fajr'], ['sunrise', 'Sunrise'], ['zuhr', 'Ẓuhr'], ['asr', 'ʿAṣr'], ['maghrib', 'Maghrib'], ['isha', 'ʿIshāʾ']]) if (pt[k]) row(label, fmtIn(new Date(pt[k]), pl.zone));
+      if (q.bearing != null && q.km >= 1) row('Qibla', `${q.bearing.toFixed(1)}° from true north, ${Math.round(q.km).toLocaleString('en')} km`);
+    }
+    html += `<dl>${rows.join('')}</dl>${dd?.data ? `<p class="lp-note">${esc(dd.warnings.join(' '))} Prayer times: ${esc(dd.data.prayer.method)}.</p>${noticeHtml(dd)}` : ''}<p class="lp-actions"><button type="button" class="link" id="exp-csv">Download CSV</button> <button type="button" class="link" id="exp-ics">Add to calendar (.ics)</button></p>`;
     html += '<p class="lp-note">Colour outlook: a rule of thumb from NOAA GFS low, middle and high cloud and humidity, not a forecast of colour. Golden hour: Sun between −4° and +6°. Blue hour: between −6° and −4°. Sunrise and sunset use the upper limb with standard refraction. Moonlight is estimated from the Moon\'s magnitude.</p>';
   } else {
     lightDay = null;
