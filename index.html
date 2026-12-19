@@ -37,21 +37,39 @@
       <button type="button" data-z="earth">Earth</button>
     </div>
     <div class="sky-opts">
-      <label class="pill"><span class="visually-hidden">Place</span>
+      <label class="pill"><span class="visually-hidden">Standing on</span>
+        <select id="body">
+          <option>Earth</option><option>Moon</option><option>Mercury</option><option>Venus</option><option>Mars</option>
+          <option value="Jupiter">Jupiter (cloud tops)</option><option value="Saturn">Saturn (cloud tops)</option><option value="Uranus">Uranus (cloud tops)</option><option value="Neptune">Neptune (cloud tops)</option>
+        </select>
+      </label>
+      <label class="pill earth-only"><span class="visually-hidden">Place</span>
         <select id="place">
           <option value="makkah">Makkah</option><option value="madinah">Madinah</option><option value="doha">Doha</option>
           <option value="hyderabad">Hyderabad</option><option value="detroit">Detroit</option><option value="here">My location</option>
         </select>
       </label>
+      <label class="pill other-only">Lat <input id="blat" type="number" min="-90" max="90" step="1" value="0" inputmode="decimal"></label>
+      <label class="pill other-only">Lon <input id="blon" type="number" min="-180" max="180" step="1" value="0" inputmode="decimal"></label>
       <label class="pill"><input type="checkbox" id="daylight" checked> Daylight</label>
     </div>
   </div>
 
   <div class="ui top-right">
+    <div class="btn-row">
+    <button type="button" class="icon-btn" id="light-toggle" aria-expanded="false" aria-controls="light-panel" title="Light planner">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <span class="visually-hidden">Light planner</span>
+    </button>
     <button type="button" class="icon-btn" id="layers-toggle" aria-expanded="false" aria-controls="layer-panel" title="Layers">
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 3 2 8l10 5 10-5-10-5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m2 12 10 5 10-5M2 16l10 5 10-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
       <span class="visually-hidden">Layers</span>
     </button>
+    </div>
+    <div class="panel" id="light-panel" hidden>
+      <div class="panel-head"><h2>Light planner</h2><button type="button" class="x" id="light-close" aria-label="Close light planner">×</button></div>
+      <div id="light-body" class="lp"></div>
+    </div>
     <div class="panel" id="layer-panel" hidden>
       <div class="panel-head"><h2>Layers</h2><button type="button" class="x" id="layers-close" aria-label="Close layers">×</button></div>
       <div id="layers"></div>

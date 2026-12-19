@@ -9,6 +9,9 @@ import { EARTH_KM, lonLatToVec, viewOf, project, hidden, stamp } from './globe.j
 import { Clock, RATES, RATE_LABEL, yearOf, rot, sample, careBand, fixedToEcliptic } from './sim.js';
 import { BODIES, PLANETS, RADIUS_KM, PERIOD_DAYS, GALACTIC_CENTRE, galToEq, SOURCES } from './facts.js';
 import { loadPacks, indexRecords } from './packs.js';
+import { OBSERVER_BODIES, localFrame, horizonRotation, azAlt, directionTo, reflectedLight, NOT_MODELLED } from './bodies.js';
+import { ATMOSPHERES, skyRadiance, tone } from './atmo.js';
+import { earthDay, moonFacts, moonlightOnEarth, bodyDay, toCsv, toIcs } from './light.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('view'), ctx = canvas.getContext('2d');
@@ -18,8 +21,8 @@ const AU_KM = 149597870.7, LY_AU = 63241.077, R_EARTH_AU = EARTH_KM / AU_KM, D2R
 const CARE = { green: '#3ccf8e', band: '#f2c46d', red: '#ff5a4f' };
 const SAT_GROUPS = { gps: '#f2c46d', glonass: '#ff7a6b', galileo: '#6fb6ff', beidou: '#b991ff', starlink: '#cfe3f2' };
 const PLACES = {
-  makkah: ['Makkah', 21.4225, 39.8262], madinah: ['Madinah', 24.4672, 39.6111], detroit: ['Detroit', 42.3314, -83.0458],
-  hyderabad: ['Hyderabad', 17.385, 78.4867], doha: ['Doha', 25.2854, 51.531],
+  makkah: ['Makkah', 21.4225, 39.8262, 'Asia/Riyadh'], madinah: ['Madinah', 24.4672, 39.6111, 'Asia/Riyadh'], detroit: ['Detroit', 42.3314, -83.0458, 'America/Detroit'],
+  hyderabad: ['Hyderabad', 17.385, 78.4867, 'Asia/Kolkata'], doha: ['Doha', 25.2854, 51.531, 'Asia/Qatar'],
 };
 const SAT_DAYS = 14; // satellites are drawn only this close to their orbital data
 const STOPS = { earth: -3.5, moon: -2.25, planets: 1.55, stars: 6.1, galaxy: 9.45 };
@@ -30,7 +33,7 @@ const S = {
   mode: 'space',
   space: { yaw: 180.02, pitch: 29.81, logS: STOPS.galaxy }, // looking down on the galactic plane
   sky: { az: 180, alt: 30, fov: 100 },
-  place: 'makkah', obs: null,
+  place: 'makkah', obs: null, obsBody: 'Earth', bodyLat: 0, bodyLon: 0,
   layers: { milkyway: true, stars: true, near: true, planets: true, moon: true, gps: true, glonass: true, galileo: true, beidou: true, starlink: false, daylight: true, care: true, packStars: true, packRoutes: true, packEvents: true },
   sats: new Map(), satEpoch: 0, satT: 0, land: [], stars: null, near: null, impact: null, scenario: 'SSP2-4.5',
   packs: { byObject: new Map(), starNames: new Map(), routes: [], events: [] }, packProblems: [], packCount: 0,
@@ -115,10 +118,16 @@ function updateAstro(ms) {
   }
   const [, lat, lon] = S.obs || PLACES[S.place];
   F.observer = new A.Observer(lat, lon, 0);
-  if (S.mode === 'sky') { F.toHor = A.Rotation_EQJ_HOR(t, F.observer); F.sunHor = horOf('Sun'); }
+  F.onEarth = S.obsBody === 'Earth';
+  if (S.mode === 'sky') {
+    if (F.onEarth) F.toHor = A.Rotation_EQJ_HOR(t, F.observer);
+    else { F.frame = localFrame(A, S.obsBody, t, S.bodyLat, S.bodyLon); F.toHor = horizonRotation(F.frame); }
+    F.sunHor = horOf('Sun');
+  }
 }
 
 function horOf(body, t = F.t) {
+  if (!F.onEarth) return azAlt(t === F.t ? F.frame : localFrame(A, S.obsBody, t, S.bodyLat, S.bodyLon), directionTo(A, S.obsBody, body, t));
   const eq = A.Equator(body, t, F.observer, true, true);
   const h = A.Horizon(t, F.observer, eq.ra, eq.dec, 'normal');
   return { az: h.azimuth, alt: h.altitude };
@@ -196,7 +205,7 @@ function orbitOf(p) {
 function drawBackdrop(v, w, h, alpha) {
   if (!S.stars || alpha < 0.02) return;
   const f = Math.max(w, h) * 0.55, cx = w / 2, cy = h / 2, st = S.stars, r = F.toEcl.rot;
-  if (S.layers.milkyway) drawGalacticBand((x, y, z) => { rot(r, x, y, z, Q); project(v, Q[0], Q[1], Q[2], P); return P[2] > -0.05 ? null : [cx + (P[0] / -P[2]) * f, cy - (P[1] / -P[2]) * f]; }, 0.9 * alpha);
+  if (S.layers.milkyway) drawGalacticBand((x, y, z) => { rot(r, x, y, z, Q); project(v, Q[0], Q[1], Q[2], P); return P[2] > -0.05 ? null : [cx + (P[0] / -P[2]) * f, cy - (P[1] / -P[2]) * f]; }, 0.9 * alpha, f * D2R);
   if (S.layers.stars) for (let i = 0; i < st.mag.length; i++) {
     rot(r, st.v[i * 3], st.v[i * 3 + 1], st.v[i * 3 + 2], Q); project(v, Q[0], Q[1], Q[2], P);
     if (P[2] > -0.05) continue;
@@ -219,13 +228,14 @@ const GAL_BAND = (() => {
   }
   return out;
 })();
-function drawGalacticBand(map, strength) {
+function drawGalacticBand(map, strength, pxPerDeg = 6) {
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const rr = Math.max(26, pxPerDeg * 4.5), a0 = strength * 0.05 * Math.min(1, 26 / rr) ** 0.5;
   for (const [x, y, z, b] of GAL_BAND) {
     const s = map(x, y, z); if (!s) continue;
-    const g = ctx.createRadialGradient(s[0], s[1], 0, s[0], s[1], 26);
-    g.addColorStop(0, `rgba(170,180,230,${0.05 * b * strength})`); g.addColorStop(1, 'rgba(170,180,230,0)');
-    ctx.fillStyle = g; ctx.fillRect(s[0] - 26, s[1] - 26, 52, 52);
+    const g = ctx.createRadialGradient(s[0], s[1], 0, s[0], s[1], rr);
+    g.addColorStop(0, `rgba(170,180,230,${a0 * b})`); g.addColorStop(1, 'rgba(170,180,230,0)');
+    ctx.fillStyle = g; ctx.fillRect(s[0] - rr, s[1] - rr, rr * 2, rr * 2);
   }
   ctx.restore();
 }
@@ -297,7 +307,7 @@ function drawEarthSystem(v, toScreen, k) {
     const M = toScreen(e[0] + mg[0], e[1] + mg[1], e[2] + mg[2], [0, 0, 0]), rm = Math.max(2.2, (RADIUS_KM.Moon / AU_KM) * k);
     project(v, mg[0] / R_EARTH_AU, mg[1] / R_EARTH_AU, mg[2] / R_EARTH_AU, P);
     if (!hidden(P)) {
-      project(v, ...F.sunDir, Q); litDisc(M[0], M[1], rm, Math.atan2(-Q[1], Q[0]), Q[2], '#e4e6ee', '#1a1d29');
+      project(v, ...F.sunDir, Q); litDisc(M[0], M[1], rm, Math.atan2(-Q[1], Q[0]), Q[2], '#e4e6ee', earthshineTint());
       pick(M[0], M[1], rm, { kind: 'body', name: 'Moon' }); if (Math.hypot(M[0] - E[0], M[1] - E[1]) > 28) label('Moon', M[0], M[1]);
     }
   }
@@ -317,6 +327,12 @@ function moonPath() {
   const n = 110, pts = new Float32Array(n * 3), t0 = A.MakeTime(new Date(F.ms));
   for (let i = 0; i < n; i++) { const m = A.GeoMoon(t0.AddDays(-13.66 + (27.32 * i) / (n - 1))); rot(F.toEcl.rot, m.x, m.y, m.z, P); pts.set(P, i * 3); }
   moonCache = { day, pts }; return pts;
+}
+
+/** Dark side of the Moon lit by earthshine: brighter when more of the Earth is lit as seen from the Moon. */
+function earthshineTint() {
+  const lux = reflectedLight(A, 'Moon', F.t)[0]?.lux || 0, k = Math.min(1, lux / 14);
+  const c = (a, b) => Math.round(a + (b - a) * k); return `rgb(${c(22, 64)},${c(26, 76)},${c(38, 104)})`;
 }
 
 function drawGlobe(v, E, R, care) {
@@ -395,11 +411,11 @@ function drawSky() {
     const X = x * B.r[0] + y * B.r[1] + z * B.r[2], Y = x * B.u[0] + y * B.u[1] + z * B.u[2], Z = x * B.f[0] + y * B.f[1] + z * B.f[2];
     if (Z < -0.6) return null; const q = 2 / (1 + Z); return [cx + X * q * scale, cy - Y * q * scale];
   };
-  const sunAlt = F.sunHor.alt, dark = S.layers.daylight ? Math.max(0, Math.min(1, -sunAlt / 12)) : 1;
+  const sunAlt = F.sunHor.alt, dark = S.layers.daylight && ATMOSPHERES[S.obsBody] ? Math.max(0, Math.min(1, -sunAlt / 12)) : 1;
   skyBackground(B, w, h, scale, sunAlt);
   if (dark > 0.05) {
     const r = F.toHor.rot, st = S.stars;
-    if (S.layers.milkyway) drawGalacticBand((x, y, z) => { rot(r, x, y, z, Q); return Q[2] < 0 ? null : proj(Q[0], Q[1], Q[2]); }, dark * 1.3);
+    if (S.layers.milkyway) drawGalacticBand((x, y, z) => { rot(r, x, y, z, Q); return Q[2] < 0 ? null : proj(Q[0], Q[1], Q[2]); }, dark * 1.3, scale * D2R);
     if (st && S.layers.stars) for (let i = 0; i < st.mag.length; i++) {
       rot(r, st.v[i * 3], st.v[i * 3 + 1], st.v[i * 3 + 2], Q); if (Q[2] < 0) continue;
       const p = proj(Q[0], Q[1], Q[2]); if (!p || p[0] < -5 || p[1] < -5 || p[0] > w + 5 || p[1] > h + 5) continue;
@@ -413,7 +429,7 @@ function drawSky() {
     }
     ctx.globalAlpha = 1;
   }
-  if (F.satOn) {
+  if (F.satOn && F.onEarth) {
     const [, lat, lon] = S.obs || PLACES[S.place], gd = { latitude: lat * D2R, longitude: lon * D2R, height: 0 };
     for (const sg of S.sats.values()) {
       if (!S.layers[sg.key]) continue; ctx.fillStyle = SAT_GROUPS[sg.key];
@@ -425,39 +441,65 @@ function drawSky() {
       }
     }
   }
-  for (const b of ['Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Moon', 'Sun']) {
+  for (const b of ['Mercury', 'Venus', 'Earth', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Moon', 'Sun']) {
+    if (b === S.obsBody) continue;
     if ((b === 'Moon' && !S.layers.moon) || (b !== 'Moon' && b !== 'Sun' && !S.layers.planets)) continue;
     const hz = b === 'Sun' ? F.sunHor : horOf(b); if (hz.alt < -1) continue;
     const p = proj(...horVec(hz.az, hz.alt)); if (!p) continue;
     if (b === 'Sun') { const g = ctx.createRadialGradient(p[0], p[1], 0, p[0], p[1], 40); g.addColorStop(0, 'rgba(255,236,190,1)'); g.addColorStop(0.2, 'rgba(255,220,150,.5)'); g.addColorStop(1, 'rgba(255,200,120,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p[0], p[1], 40, 0, Math.PI * 2); ctx.fill(); }
     else if (b === 'Moon') {
-      const r = Math.max(6, 0.26 * D2R * scale * 2), il = A.Illumination('Moon', F.t), sp = proj(...horVec(F.sunHor.az, F.sunHor.alt)) || [p[0] + 1, p[1]];
-      litDisc(p[0], p[1], r, Math.atan2(sp[1] - p[1], sp[0] - p[0]), Math.cos(il.phase_angle * D2R), '#eef0f6', 'rgba(30,34,50,.9)');
+      const r = Math.max(6, (F.onEarth ? 0.26 : 0.05) * D2R * scale * 2), sp = proj(...horVec(F.sunHor.az, F.sunHor.alt)) || [p[0] + 1, p[1]];
+      litDisc(p[0], p[1], r, Math.atan2(sp[1] - p[1], sp[0] - p[0]), Math.cos(phaseAngle(b) * D2R), '#eef0f6', 'rgba(30,34,50,.9)');
+    } else if (b === 'Earth' && S.obsBody === 'Moon') {
+      const r = Math.max(8, 0.95 * D2R * scale * 2), sp = proj(...horVec(F.sunHor.az, F.sunHor.alt)) || [p[0] + 1, p[1]];
+      litDisc(p[0], p[1], r, Math.atan2(sp[1] - p[1], sp[0] - p[0]), Math.cos(phaseAngle(b) * D2R), '#9cc6ff', 'rgba(20,30,60,.95)');
     } else { ctx.fillStyle = BODIES[b].color; ctx.beginPath(); ctx.arc(p[0], p[1], 3, 0, Math.PI * 2); ctx.fill(); }
     pick(p[0], p[1], b === 'Moon' ? 10 : 4, { kind: 'body', name: b }); label(b, p[0], p[1], '#e6e9f7');
   }
+  ctx.beginPath(); let hz = false;
+  for (let az = 0; az <= 360; az += 1) { const p = proj(...horVec(az, 0)); if (!p) { hz = false; continue; } hz ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]); hz = true; }
+  ctx.strokeStyle = 'rgba(160,170,200,.35)'; ctx.lineWidth = 1.5; ctx.stroke();
   ctx.font = '600 13px Inter, system-ui, sans-serif'; ctx.fillStyle = '#f2c46d';
   for (const [n, az] of [['N', 0], ['E', 90], ['S', 180], ['W', 270]]) { const p = proj(...horVec(az, 0)); if (p) ctx.fillText(n, p[0] - 4, p[1] + 18); }
 }
 
+/** Phase angle (degrees) of a body seen from the current observer body. */
+function phaseAngle(b) {
+  const toSun = directionTo(A, b, 'Sun', F.t), toObs = directionTo(A, b, S.obsBody, F.t);
+  const c = (toSun[0] * toObs[0] + toSun[1] * toObs[1] + toSun[2] * toObs[2]) / (Math.hypot(...toSun) * Math.hypot(...toObs));
+  return Math.acos(Math.max(-1, Math.min(1, c))) / D2R;
+}
+
 function skyBackground(B, w, h, scale, sunAlt) {
-  const key = `${w}x${h},${S.sky.az.toFixed(1)},${S.sky.alt.toFixed(1)},${S.sky.fov.toFixed(1)},${sunAlt.toFixed(1)},${F.sunHor.az.toFixed(0)},${S.layers.daylight}`;
+  const atm = ATMOSPHERES[S.obsBody], key = `${S.obsBody},${w}x${h},${S.sky.az.toFixed(1)},${S.sky.alt.toFixed(1)},${S.sky.fov.toFixed(1)},${sunAlt.toFixed(1)},${F.sunHor.az.toFixed(0)},${S.layers.daylight}`;
   if (key !== S.bgKey) {
     S.bgKey = key;
-    const gw = Math.min(480, Math.round(w / 2.5)), gh = Math.max(8, Math.round((gw * h) / w)); S.bg.width = gw; S.bg.height = gh;
-    const c2 = S.bg.getContext('2d'), img = c2.createImageData(gw, gh), d = img.data, sv = horVec(F.sunHor.az, sunAlt);
-    const day = S.layers.daylight ? Math.max(0, Math.min(1, (sunAlt + 12) / 18)) : 0;
-    for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
+    const sv = horVec(F.sunHor.az, sunAlt), sl = [sv[0], -sv[1], sv[2]], useAtm = atm && S.layers.daylight;
+    const dir = (gw, gh, i, j) => {
       const sx = (((i + 0.5) / gw) * w - w / 2) / scale, sy = -(((j + 0.5) / gh) * h - h / 2) / scale, r2 = sx * sx + sy * sy;
       const Z = (4 - r2) / (4 + r2), X = (sx * (1 + Z)) / 2, Y = (sy * (1 + Z)) / 2;
-      const vx = X * B.r[0] + Y * B.u[0] + Z * B.f[0], vy = X * B.r[1] + Y * B.u[1] + Z * B.f[1], vz = X * B.r[2] + Y * B.u[2] + Z * B.f[2], q = (j * gw + i) * 4;
-      if (vz < 0) { const g = 0.4 + day * 0.6; d[q] = 14 * g + 6; d[q + 1] = 22 * g + 8; d[q + 2] = 16 * g + 8; d[q + 3] = 255; continue; }
-      const cs = vx * sv[0] + vy * sv[1] + vz * sv[2], glow = Math.max(0, cs) ** 8 * day, hz = (1 - vz) ** 3;
-      d[q] = 4 + day * (70 + 90 * hz) + glow * 120; d[q + 1] = 7 + day * (120 + 70 * hz) + glow * 90; d[q + 2] = 20 + day * (200 + 30 * hz) + glow * 40; d[q + 3] = 255;
+      return [X * B.r[0] + Y * B.u[0] + Z * B.f[0], X * B.r[1] + Y * B.u[1] + Z * B.f[1], X * B.r[2] + Y * B.u[2] + Z * B.f[2]];
+    };
+    // Sky colour at low resolution (the scattering model is smooth), ground mask at a finer one.
+    const gw = 128, gh = Math.max(8, Math.round((gw * h) / w)); S.bg.width = gw; S.bg.height = gh;
+    const c2 = S.bg.getContext('2d'), img = c2.createImageData(gw, gh), d = img.data, rad = [0, 0, 0];
+    for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
+      const v = dir(gw, gh, i, j), q = (j * gw + i) * 4; d[q + 3] = 255;
+      if (useAtm) { skyRadiance(atm, [v[0], -v[1], Math.max(0.002, v[2])], sl, rad); d[q] = Math.max(4, tone(rad[0])); d[q + 1] = Math.max(6, tone(rad[1])); d[q + 2] = Math.max(16, tone(rad[2])); }
+      else { d[q] = 4; d[q + 1] = 6; d[q + 2] = 16; }
     }
     c2.putImageData(img, 0, 0);
+    S.ground ||= document.createElement('canvas');
+    const mw = Math.min(640, Math.round(w / 2)), mh = Math.max(8, Math.round((mw * h) / w)); S.ground.width = mw; S.ground.height = mh;
+    const g2 = S.ground.getContext('2d'), gi = g2.createImageData(mw, mh), gd = gi.data, lit = S.layers.daylight ? Math.max(0, Math.min(1, (sunAlt + 6) / 16)) : 0;
+    const gc = S.obsBody === 'Mars' ? [70, 40, 26] : S.obsBody === 'Moon' || S.obsBody === 'Mercury' ? [52, 52, 54] : S.obsBody === 'Venus' ? [60, 40, 18] : !['Earth'].includes(S.obsBody) ? [30, 30, 40] : [18, 30, 20];
+    for (let j = 0; j < mh; j++) for (let i = 0; i < mw; i++) {
+      const v = dir(mw, mh, i, j); if (v[2] >= 0) continue;
+      const q = (j * mw + i) * 4, k = 0.35 + 0.65 * lit; gd[q] = gc[0] * k; gd[q + 1] = gc[1] * k; gd[q + 2] = gc[2] * k; gd[q + 3] = 255;
+    }
+    g2.putImageData(gi, 0, 0);
   }
-  ctx.imageSmoothingEnabled = true; ctx.drawImage(S.bg, 0, 0, w, h);
+  ctx.imageSmoothingEnabled = true; ctx.drawImage(S.bg, 0, 0, w, h); ctx.drawImage(S.ground, 0, 0, w, h);
 }
 
 // ---------- Earth care ----------
@@ -662,7 +704,7 @@ $('mode').addEventListener('click', (e) => { const b = e.target.closest('button[
 $('place').addEventListener('change', (e) => {
   const v = e.target.value;
   if (v === 'here') { navigator.geolocation?.getCurrentPosition((p) => { S.obs = ['Your location', p.coords.latitude, p.coords.longitude]; S.bgKey = ''; S.dirty = true; }, () => { e.target.value = S.place; }); return; }
-  S.place = v; S.obs = null; S.bgKey = ''; S.dirty = true;
+  S.place = v; S.obs = null; S.bgKey = ''; S.dirty = true; renderLight();
 });
 $('daylight').addEventListener('change', (e) => { S.layers.daylight = e.target.checked; S.bgKey = ''; S.dirty = true; });
 
@@ -680,6 +722,67 @@ $('layers-toggle').addEventListener('click', (e) => { const p = $('layer-panel')
 $('layers-close').addEventListener('click', () => { $('layer-panel').hidden = true; $('layers-toggle').setAttribute('aria-expanded', 'false'); });
 $('credits-btn').addEventListener('click', () => $('credits').showModal());
 $('credits').addEventListener('click', (e) => { if (e.target.closest('[data-close]') || e.target === e.currentTarget) $('credits').close(); });
+
+// ---------- light planner ----------
+const fmtIn = (d, zone) => new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d);
+const fmtDay = (d, zone) => new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+const lstText = (h) => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
+let lightDay = null;
+function placeInfo() {
+  if (S.obsBody !== 'Earth') return { name: `${S.obsBody} ${S.bodyLat.toFixed(1)}°, ${S.bodyLon.toFixed(1)}°E`, lat: S.bodyLat, lon: S.bodyLon, zone: 'UTC' };
+  if (S.obs) return { name: 'Your location', lat: S.obs[1], lon: S.obs[2], zone: tz };
+  const [name, lat, lon, zone] = PLACES[S.place]; return { name, lat, lon, zone };
+}
+function renderLight() {
+  const box = $('light-body'); if ($('light-panel').hidden) return;
+  const t = A.MakeTime(new Date(clock.t)), pl = placeInfo(), rows = [];
+  const row = (k, v) => rows.push(`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`);
+  let html = `<p class="lp-place">${esc(pl.name)}${S.obsBody === 'Earth' ? ` · times in ${esc(pl.zone)}` : ' · times in UTC and local solar time'}</p>`;
+  if (S.obsBody === 'Earth') {
+    const obs = new A.Observer(pl.lat, pl.lon, 0);
+    // Start the day at local midnight of the simulated date in the place's time zone.
+    const ymd = fmtDay(new Date(clock.t), pl.zone), guess = Date.parse(`${ymd}T00:00:00Z`);
+    const off = (() => { const p = new Intl.DateTimeFormat('en-US', { timeZone: pl.zone, timeZoneName: 'longOffset' }).formatToParts(new Date(guess)).find((x) => x.type === 'timeZoneName').value.match(/([+-])(\d\d):?(\d\d)?/); return p ? (p[1] === '-' ? -1 : 1) * (+p[2] * 60 + +(p[3] || 0)) : 0; })();
+    const day = earthDay(A, obs, A.MakeTime(new Date(guess - off * 60000)));
+    lightDay = { day, place: pl.name };
+    const sun = horOfAt('Sun', t, obs), moon = horOfAt('Moon', t, obs), mf = moonFacts(A, t, obs), ml = moonlightOnEarth(A, t, obs);
+    html += `<h3>${esc(ymd)}</h3><ul class="lp-bands">${day.bands.map((b) => `<li class="b-${b.kind}"><span>${esc(b.label)}</span><b>${fmtIn(b.from, pl.zone)}–${fmtIn(b.to, pl.zone)}</b></li>`).join('')}</ul>`;
+    for (const e of day.events) row(e.label, fmtIn(e.t, pl.zone));
+    html += `<dl>${rows.splice(0).join('')}</dl><h3>Now</h3>`;
+    row('Sun', `${sun.alt.toFixed(1)}° up, azimuth ${sun.az.toFixed(1)}°`); row('Moon', `${moon.alt.toFixed(1)}° up, azimuth ${moon.az.toFixed(1)}°`);
+    row('Moon phase', `${mf.phase}, ${Math.round(mf.lit * 100)}% lit`); row('Moonlight', ml.lux > 0 ? `${ml.lux.toFixed(3)} lux on the ground` : 'Moon below the horizon');
+    row('Moon distance', `${Math.round(mf.distKm).toLocaleString('en')} km`); row('Libration', `${mf.libLat.toFixed(1)}° latitude, ${mf.libLon.toFixed(1)}° longitude`);
+    row('Next perigee', `${stamp(mf.perigee.t, pl.zone)}, ${Math.round(mf.perigee.km).toLocaleString('en')} km`); row('Next apogee', `${stamp(mf.apogee.t, pl.zone)}, ${Math.round(mf.apogee.km).toLocaleString('en')} km`);
+    row('Next lunar eclipse', `${mf.lunarEclipse.kind}, ${stamp(mf.lunarEclipse.t, pl.zone)}`); row('Next solar eclipse', `${mf.solarEclipse.kind}, ${stamp(mf.solarEclipse.t, 'UTC')}`);
+    if (mf.localSolarEclipse) row('Next solar eclipse here', `${mf.localSolarEclipse.kind}, ${stamp(mf.localSolarEclipse.t, pl.zone)}`);
+    html += `<dl>${rows.join('')}</dl><p class="lp-actions"><button type="button" class="link" id="exp-csv">Download CSV</button> <button type="button" class="link" id="exp-ics">Add to calendar (.ics)</button></p>`;
+    html += '<p class="lp-note">Golden hour: Sun between −4° and +6°. Blue hour: between −6° and −4°. Sunrise and sunset use the upper limb with standard refraction. Moonlight is estimated from the Moon\'s magnitude.</p>';
+  } else {
+    lightDay = null;
+    const bd = bodyDay(A, S.obsBody, t, S.bodyLat, S.bodyLon), dl = bd.day;
+    row('Solar day', dl > 2 ? `${dl.toFixed(2)} Earth days` : `${(dl * 24).toFixed(2)} Earth hours`);
+    row('Local solar time', lstText(bd.lst));
+    if (bd.rise) row('Sunrise', `${stamp(bd.rise, 'UTC')}`); if (bd.noon) row('Solar noon', `${stamp(bd.noon, 'UTC')}`); if (bd.set) row('Sunset', `${stamp(bd.set, 'UTC')}`);
+    if (!bd.rise && !bd.set) row('Sun', bd.sun.alt > 0 ? 'Above the horizon all day' : 'Below the horizon all day');
+    row('Sun now', `${bd.sun.alt.toFixed(1)}° up, azimuth ${bd.sun.az.toFixed(1)}°`);
+    for (const r of bd.refl) row(`Light from ${r.name}`, `${r.lux < 0.001 ? r.lux.toExponential(1) : r.lux.toFixed(3)} lux, ${Math.round(r.phase)}° phase${r.alt != null ? `, ${r.alt.toFixed(0)}° up` : ''}`);
+    if (bd.notModelled) row('Not modelled', bd.notModelled);
+    const atm = ATMOSPHERES[S.obsBody];
+    html += `<dl>${rows.join('')}</dl><p class="lp-note">Sky: ${esc(atm ? atm.model : 'no atmosphere, black sky')}. Sunrise and sunset are for the Sun's centre without refraction. Light from moons is a Lambert-sphere estimate from NASA albedos and radii, as seen from the body's centre. Rotation: IAU WGCCRE 2015 elements via Astronomy Engine.</p>`;
+  }
+  box.innerHTML = html;
+  $('exp-csv')?.addEventListener('click', () => download(`light-${Date.now()}.csv`, 'text/csv', toCsv(lightDay.day, lightDay.place)));
+  $('exp-ics')?.addEventListener('click', () => download(`light-${Date.now()}.ics`, 'text/calendar', toIcs(lightDay.day, lightDay.place)));
+}
+function horOfAt(body, t, obs) { const eq = A.Equator(body, t, obs, true, true), h = A.Horizon(t, obs, eq.ra, eq.dec, 'normal'); return { az: h.azimuth, alt: h.altitude }; }
+function download(name, type, text) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
+$('light-toggle').addEventListener('click', (e) => { const p = $('light-panel'); p.hidden = !p.hidden; e.currentTarget.setAttribute('aria-expanded', String(!p.hidden)); renderLight(); });
+$('light-close').addEventListener('click', () => { $('light-panel').hidden = true; $('light-toggle').setAttribute('aria-expanded', 'false'); });
+$('body').addEventListener('change', (e) => {
+  S.obsBody = e.target.value; document.body.dataset.body = S.obsBody; S.bgKey = '';
+  if (S.mode !== 'sky') setMode('sky'); renderLight(); S.dirty = true;
+});
+for (const id of ['blat', 'blon']) $(id).addEventListener('change', () => { S.bodyLat = Math.max(-90, Math.min(90, +$('blat').value || 0)); S.bodyLon = ((+$('blon').value || 0) % 360 + 540) % 360 - 180; S.bgKey = ''; renderLight(); S.dirty = true; });
 
 // ---------- loop ----------
 new ResizeObserver(resize).observe(canvas);
@@ -699,7 +802,7 @@ function frame(now) {
   if (!F.satOn && S.sats.size) { ctx.font = '500 12px Inter, system-ui, sans-serif'; ctx.fillStyle = '#9aa3c7'; ctx.fillText(`Satellites show within ${SAT_DAYS} days of their orbital data.`, 16, h - 16); }
   S.dirty = false; syncTimeline(); syncRate();
   if (now - lastCare > 1000) { lastCare = now; renderCare(); }
-  if (S.selected && now - lastInfo > 1000) { lastInfo = now; renderInfo(); }
+  if (now - lastInfo > 1000) { lastInfo = now; if (S.selected) renderInfo(); renderLight(); }
 }
 renderLayers(); syncRate(); setMode('space');
 requestAnimationFrame(frame);

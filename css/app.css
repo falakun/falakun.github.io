@@ -93,3 +93,20 @@ dialog p { color: var(--muted); font-size: 13px; }
   .card { bottom: calc(var(--b) + 140px); max-height: 40dvh; }
   .panel { max-height: calc(100dvh - 120px); }
 }
+
+.btn-row { display: flex; gap: 8px; }
+.pill input[type="number"] { width: 4.2em; background: transparent; border: 0; color: inherit; font: inherit; min-height: 32px; }
+body:not([data-body]) .other-only, body[data-body="Earth"] .other-only { display: none; }
+body[data-body]:not([data-body="Earth"]) .earth-only { display: none; }
+.lp { padding: 0 14px 6px; }
+.lp h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); margin: 12px 0 6px; }
+.lp dl { margin: 0; display: grid; gap: 4px; }
+.lp dl div { display: flex; justify-content: space-between; gap: 12px; }
+.lp dt { color: var(--muted); } .lp dd { margin: 0; text-align: right; }
+.lp-place { margin: 0 0 4px; font-weight: 600; }
+.lp-bands { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 4px; }
+.lp-bands li { display: flex; justify-content: space-between; padding: 6px 8px; border-radius: 8px; }
+.lp-bands .b-golden { background: rgba(242, 196, 109, .16); } .lp-bands .b-blue { background: rgba(111, 140, 255, .18); }
+.lp-note { color: var(--muted); font-size: 12px; margin: 10px 0 0; }
+.lp-actions { margin: 10px 0 0; display: flex; gap: 14px; }
+.top-right .panel + .panel { margin-top: 0; }
