@@ -20,15 +20,20 @@ jobs:
       - name: Check out
         env:
           TOKEN: ${{ github.token }}
-        run: git clone --depth 1 --branch "${GITHUB_REF_NAME}" "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" site
+        run: git clone --depth 2 --branch "${GITHUB_REF_NAME}" "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" site
       - name: Install
         run: python3 -m pip install --quiet pillow numpy
       - name: Fetch ETOPO1
         working-directory: site
-        run: python3 tools/fetch-relief.py data/relief
+        # The relief does not change: fetch it only when it is missing or the tool changed, so NOAA's server is asked rarely.
+        run: |
+          if [ -f data/relief/earth.png ] && [ "${GITHUB_EVENT_NAME}" != "workflow_dispatch" ] && git diff --quiet HEAD~1 -- tools/fetch-relief.py 2>/dev/null; then echo "Earth relief present"; exit 0; fi
+          python3 tools/fetch-relief.py data/relief
       - name: Fetch LOLA and MOLA
         working-directory: site
-        run: python3 tools/fetch-terrain.py data/relief
+        run: |
+          if [ -f data/relief/moon.png ] && [ -f data/relief/mars.png ] && [ "${GITHUB_EVENT_NAME}" != "workflow_dispatch" ] && git diff --quiet HEAD~1 -- tools/fetch-terrain.py 2>/dev/null; then echo "Moon and Mars relief present"; exit 0; fi
+          python3 tools/fetch-terrain.py data/relief
       - name: Commit
         working-directory: site
         run: |
