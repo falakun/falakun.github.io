@@ -110,3 +110,4 @@ body[data-body]:not([data-body="Earth"]) .earth-only { display: none; }
 .lp-note { color: var(--muted); font-size: 12px; margin: 10px 0 0; }
 .lp-actions { margin: 10px 0 0; display: flex; gap: 14px; }
 .top-right .panel + .panel { margin-top: 0; }
+.lp-outlook { margin: 6px 0 8px; padding: 8px; border-radius: 8px; background: rgba(255,255,255,.05); font-size: 13px; }

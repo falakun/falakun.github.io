@@ -12,6 +12,7 @@ import { loadPacks, indexRecords } from './packs.js';
 import { OBSERVER_BODIES, localFrame, horizonRotation, azAlt, directionTo, reflectedLight, NOT_MODELLED } from './bodies.js';
 import { ATMOSPHERES, skyRadiance, tone } from './atmo.js';
 import { earthDay, moonFacts, moonlightOnEarth, bodyDay, toCsv, toIcs } from './light.js';
+import { Weather, WEATHER_LAYERS, weatherColour, colourOutlook } from './weather.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('view'), ctx = canvas.getContext('2d');
@@ -34,10 +35,11 @@ const S = {
   space: { yaw: 180.02, pitch: 29.81, logS: STOPS.galaxy }, // looking down on the galactic plane
   sky: { az: 180, alt: 30, fov: 100 },
   place: 'makkah', obs: null, obsBody: 'Earth', bodyLat: 0, bodyLon: 0,
-  layers: { milkyway: true, stars: true, near: true, planets: true, moon: true, gps: true, glonass: true, galileo: true, beidou: true, starlink: false, daylight: true, care: true, packStars: true, packRoutes: true, packEvents: true },
+  layers: { milkyway: true, stars: true, near: true, planets: true, moon: true, gps: true, glonass: true, galileo: true, beidou: true, starlink: false, daylight: true, care: true, packStars: true, packRoutes: true, packEvents: true, 'clouds-total': true, precip: false, temp: false, wind: false },
   sats: new Map(), satEpoch: 0, satT: 0, land: [], stars: null, near: null, impact: null, scenario: 'SSP2-4.5',
   packs: { byObject: new Map(), starNames: new Map(), routes: [], events: [] }, packProblems: [], packCount: 0,
   picks: [], selected: null, dirty: true,
+  wx: new Weather(), wxImg: document.createElement('canvas'),
   bg: document.createElement('canvas'), bgKey: '', shade: document.createElement('canvas'), shadeKey: '',
 };
 S.shade.width = S.shade.height = 160;
@@ -63,7 +65,9 @@ async function loadAll() {
     }),
     getJSON('data/impact.json').then((d) => { S.impact = d; renderCare(); }),
     getJSON('data/sats-nav.json').then(addSats),
+    S.wx.load().catch(() => {}),
   ]);
+  S.wx.onload = () => { S.dirty = true; };
   S.dirty = true;
   const idx = new URLSearchParams(location.search).get('packs') || 'packs/index.json';
   if (/^(https:\/\/[^\s]+|[\w./-]+)$/.test(idx)) {
@@ -351,9 +355,35 @@ function drawGlobe(v, E, R, care) {
     if (any) ctx.fill();
   }
   if (S.layers.packRoutes && S.packs.routes.length && R > 30) drawRoutesOnGlobe(v, x, y, R);
+  if (R > 25) drawWeather(v, x, y, R);
   project(v, ...F.sunDir, Q); shadeMask(Q); ctx.drawImage(S.shade, x - R, y - R, R * 2, R * 2);
   ctx.restore();
   ctx.strokeStyle = care ? CARE[care] : 'rgba(111,182,255,.45)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.stroke();
+}
+
+/** Weather layers drawn onto the globe by mapping each pixel back to latitude and longitude. */
+function drawWeather(v, x, y, R) {
+  const on = WEATHER_LAYERS.map(([k]) => k).filter((k) => S.layers[k]); if (!on.length || !S.wx.meta) return;
+  const step = S.wx.stepAt(F.ms); if (!step) return;
+  const fields = on.map((k) => [k, k === 'wind' ? S.wx.field(step, 'wind-u') : S.wx.field(step, k), k === 'wind' ? S.wx.field(step, 'wind-v') : null]).filter(([, a]) => a);
+  if (!fields.length) return;
+  const N = Math.min(220, Math.round(R * 1.2)), cv = S.wxImg; cv.width = cv.height = N;
+  const g = cv.getContext('2d'), img = g.createImageData(N, N), d = img.data, M = F.fixedToEcl.rot, c = [0, 0, 0, 0];
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const px = (2 * (i + 0.5)) / N - 1, py = 1 - (2 * (j + 0.5)) / N, r2 = px * px + py * py; if (r2 > 1) continue;
+    const pz = Math.sqrt(1 - r2), y1 = px, x1 = -py * v.sp + pz * v.cp, z = py * v.cp + pz * v.sp; // undo the view rotation
+    const ex = x1 * v.cl - y1 * v.sl, ey = x1 * v.sl + y1 * v.cl, ez = z;
+    const fx = M[0][0] * ex + M[0][1] * ey + M[0][2] * ez, fy = M[1][0] * ex + M[1][1] * ey + M[1][2] * ez, fz = M[2][0] * ex + M[2][1] * ey + M[2][2] * ez; // ecliptic -> Earth-fixed
+    const lat = Math.asin(Math.max(-1, Math.min(1, fz))) / D2R, lon = Math.atan2(fy, fx) / D2R, q = (j * N + i) * 4;
+    let r = 0, gg = 0, b = 0, a = 0;
+    for (const [k, arr, arr2] of fields) {
+      const col = Math.round((((lon % 360) + 360) % 360)) % 360, row = Math.round(90 - lat), idx = row * 360 + col;
+      weatherColour(k, arr[idx], arr2 ? arr2[idx] : 0, c); const al = c[3] / 255;
+      r = r * (1 - al) + c[0] * al; gg = gg * (1 - al) + c[1] * al; b = b * (1 - al) + c[2] * al; a = a + al * (1 - a);
+    }
+    if (a > 0) { d[q] = r / a; d[q + 1] = gg / a; d[q + 2] = b / a; d[q + 3] = a * 255; }
+  }
+  g.putImageData(img, 0, 0); ctx.imageSmoothingEnabled = true; ctx.drawImage(cv, x - R, y - R, R * 2, R * 2);
 }
 
 function shadeMask(s) {
@@ -610,6 +640,7 @@ function packHtml({ record: r, type }) {
 const LAYER_GROUPS = () => [
   ['Space', [['milkyway', 'Milky Way', '#aab4e6'], ['stars', 'Stars', '#e8ecf8', S.stars?.rows.length], ['near', 'Nearby stars in 3D', '#cfd8ff', S.near?.rows.length], ['planets', 'Sun and planets', '#ffd27a', 8], ['moon', 'Moon', '#d9dbe4']]],
   ['Satellites', Object.entries(SAT_GROUPS).map(([k, c]) => [k, S.sats.get(k)?.name || (k === 'starlink' ? 'Starlink' : k.toUpperCase()), c, S.sats.get(k)?.recs.length])],
+  ['Weather', WEATHER_LAYERS.map(([k, n, c]) => [k, n, c, null])],
   ['Earth care', [['care', 'Caretaking colour on Earth', '#3ccf8e']]],
   ['Data packs', [['packStars', 'Star names', '#f2c46d', S.packs.starNames.size], ['packRoutes', 'Navigation routes', '#f2c46d', S.packs.routes.length], ['packEvents', 'Timeline events', '#f2c46d', S.packs.events.length]]],
 ];
@@ -638,6 +669,7 @@ function renderCredits() {
   p.textContent = S.packCount ? `${S.packCount} data pack${S.packCount > 1 ? 's' : ''} connected.` : 'No data packs connected yet.';
   if (S.packProblems.length) { p.textContent += ` ${S.packProblems.length} pack problem${S.packProblems.length > 1 ? 's' : ''} logged to the browser console.`; for (const m of S.packProblems) console.warn('[packs]', m); }
   if (S.satFetched) $('sat-credit').textContent = ` Fetched ${stamp(new Date(S.satFetched), tz)}.`;
+  if (S.wx.meta) $('wx-credit').textContent = ` Model run ${stamp(new Date(S.wx.meta.cycle), 'UTC')}.`;
 }
 
 // ---------- input ----------
@@ -747,6 +779,10 @@ function renderLight() {
     lightDay = { day, place: pl.name };
     const sun = horOfAt('Sun', t, obs), moon = horOfAt('Moon', t, obs), mf = moonFacts(A, t, obs), ml = moonlightOnEarth(A, t, obs);
     html += `<h3>${esc(ymd)}</h3><ul class="lp-bands">${day.bands.map((b) => `<li class="b-${b.kind}"><span>${esc(b.label)}</span><b>${fmtIn(b.from, pl.zone)}–${fmtIn(b.to, pl.zone)}</b></li>`).join('')}</ul>`;
+    const sunriseEv = day.events.find((e) => e.label === 'Sunrise'), sunsetEv = day.events.find((e) => e.label === 'Sunset');
+    const outlook = (ev) => { if (!ev) return null; const st = S.wx.stepAt(ev.t.getTime()); if (!st) return null; const val = (k) => S.wx.value(st, k, pl.lat, pl.lon); return colourOutlook(val('clouds-low'), val('clouds-mid'), val('clouds-high'), val('rh')); };
+    const oR = outlook(sunriseEv), oS = outlook(sunsetEv);
+    if (oR || oS) html += `<p class="lp-outlook">Colour outlook (estimate): sunrise ${oR ? esc(oR.label) : 'not available'}, sunset ${oS ? esc(oS.label) : 'not available'}.</p>`;
     for (const e of day.events) row(e.label, fmtIn(e.t, pl.zone));
     html += `<dl>${rows.splice(0).join('')}</dl><h3>Now</h3>`;
     row('Sun', `${sun.alt.toFixed(1)}° up, azimuth ${sun.az.toFixed(1)}°`); row('Moon', `${moon.alt.toFixed(1)}° up, azimuth ${moon.az.toFixed(1)}°`);
@@ -756,7 +792,7 @@ function renderLight() {
     row('Next lunar eclipse', `${mf.lunarEclipse.kind}, ${stamp(mf.lunarEclipse.t, pl.zone)}`); row('Next solar eclipse', `${mf.solarEclipse.kind}, ${stamp(mf.solarEclipse.t, 'UTC')}`);
     if (mf.localSolarEclipse) row('Next solar eclipse here', `${mf.localSolarEclipse.kind}, ${stamp(mf.localSolarEclipse.t, pl.zone)}`);
     html += `<dl>${rows.join('')}</dl><p class="lp-actions"><button type="button" class="link" id="exp-csv">Download CSV</button> <button type="button" class="link" id="exp-ics">Add to calendar (.ics)</button></p>`;
-    html += '<p class="lp-note">Golden hour: Sun between −4° and +6°. Blue hour: between −6° and −4°. Sunrise and sunset use the upper limb with standard refraction. Moonlight is estimated from the Moon\'s magnitude.</p>';
+    html += '<p class="lp-note">Colour outlook: a rule of thumb from NOAA GFS low, middle and high cloud and humidity, not a forecast of colour. Golden hour: Sun between −4° and +6°. Blue hour: between −6° and −4°. Sunrise and sunset use the upper limb with standard refraction. Moonlight is estimated from the Moon\'s magnitude.</p>';
   } else {
     lightDay = null;
     const bd = bodyDay(A, S.obsBody, t, S.bodyLat, S.bodyLon), dl = bd.day;

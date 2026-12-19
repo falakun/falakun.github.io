@@ -11,7 +11,7 @@ Output, one PNG per field and forecast hour (360 x 181, row 0 at 90N, column 0 a
 plus meta.json with the model cycle, valid times and the encoding of each field.
 """
 import datetime as dt
-import io
+import tempfile
 import json
 import math
 import os
@@ -67,20 +67,23 @@ def get(u, tries=3):
 
 def decode(raw):
     """Returns {shortName: 2-D array (lat descending, lon from 0)}."""
-    out, f = {}, io.BytesIO(raw)
-    while True:
-        g = eccodes.codes_grib_new_from_file(f)
-        if g is None:
-            break
-        try:
-            name = eccodes.codes_get(g, "shortName")
-            ni, nj = eccodes.codes_get(g, "Ni"), eccodes.codes_get(g, "Nj")
-            vals = eccodes.codes_get_values(g).reshape(nj, ni)
-            if eccodes.codes_get(g, "jScansPositively"):
-                vals = vals[::-1]
-            out.setdefault(name, vals)
-        finally:
-            eccodes.codes_release(g)
+    out = {}
+    with tempfile.TemporaryFile() as f:
+        f.write(raw)
+        f.seek(0)
+        while True:
+            g = eccodes.codes_grib_new_from_file(f)
+            if g is None:
+                break
+            try:
+                name = eccodes.codes_get(g, "shortName")
+                ni, nj = eccodes.codes_get(g, "Ni"), eccodes.codes_get(g, "Nj")
+                vals = eccodes.codes_get_values(g).reshape(nj, ni)
+                if eccodes.codes_get(g, "jScansPositively"):
+                    vals = vals[::-1]
+                out.setdefault(name, vals)
+            finally:
+                eccodes.codes_release(g)
     return out
 
 
@@ -120,7 +123,7 @@ def main():
             Image.fromarray(encode(a, lo, hi, log), mode="L").save(os.path.join(OUT, fn), optimize=True)
             files[name] = fn
         meta["hours"].append({"fh": fh, "valid": valid, "files": files})
-        print(fh, valid, ", ".join(files))
+        print(fh, valid, ", ".join(files), "| in file:", ", ".join(sorted(grids)))
     # Remove grids from older runs that this run did not write.
     keep = {fn for h in meta["hours"] for fn in h["files"].values()} | {"meta.json"}
     for fn in os.listdir(OUT):
