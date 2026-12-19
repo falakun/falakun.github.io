@@ -1,20 +1,20 @@
 # ilm-studio.github.io
 
-The Ilm Studio front page, served by GitHub Pages at https://ilm-studio.github.io/.
+The Ilm Studio live view, served by GitHub Pages at https://ilm-studio.github.io/: the Milky Way, nearby stars, the Solar System, the Earth and its satellites, and the sky from a place on Earth, on one clock.
 
-- `index.html`, `js/`: the page and its live globe. Satellite positions are computed in the browser with SGP4 from the orbital elements in `data/`.
-- `data/land.json`: Natural Earth 1:110m land outlines.
-- `data/sats-nav.json`, `data/sats-starlink.json`: GPS, GLONASS, Galileo, BeiDou and Starlink orbital elements from CelesTrak, refreshed every six hours by the Orbital data workflow (`tools/fetch-sats.js`).
-- `icons/`: logo mark, favicons and the social preview image.
+- `index.html`, `css/`, `js/`: the page. Positions are computed in the browser.
+- `data/`: stars, land outlines, satellite orbital elements (refreshed every six hours by the Orbital data workflow) and Earth care series (refreshed monthly by the Earth care data workflow).
+- `packs/`: the data pack index the page reads. The format is in [docs/PACKS.md](docs/PACKS.md).
+- `tools/`: data builders and `validate-pack.js`.
 
 ```sh
-node --test tests/*.test.js     # checks
-node tools/fetch-sats.js data   # refresh orbital data by hand
-python3 -m http.server          # preview at http://localhost:8000/
+node --test tests/*.test.js                 # checks
+node tools/validate-pack.js packs/*.json    # check data packs
+python3 -m http.server                      # preview at http://localhost:8000/
 ```
 
 ## Licence
 
-Proprietary. Copyright (C) 2026 Abdul, Hashim. All rights reserved. See [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Proprietary. Copyright (C) 2026 Abdul, Hashim. All rights reserved. See [LICENSE](LICENSE). Third-party code and data keep their own licences; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 The author asks that this site and its content not be used to train machine-learning or AI models. This is a request, not a licence term.

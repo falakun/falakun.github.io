@@ -59,4 +59,5 @@ test('crawler files and the proprietary notice are in place', () => {
   for (const f of ['robots.txt', 'ai.txt', 'LICENSE']) assert.ok(existsSync(new URL(f, root)), f);
   assert.match(readFileSync(new URL('LICENSE', root), 'utf8'), /LicenseRef-Proprietary/);
   assert.match(readFileSync(new URL('index.html', root), 'utf8'), /All rights reserved/);
+  assert.match(readFileSync(new URL('index.html', root), 'utf8'), /noai/);
 });

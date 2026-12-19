@@ -1,0 +1,2 @@
+{ "format": "ilm-pack", "version": 1, "type": "navigation", "id": "test.routes", "title": "Test routes", "licence": "Test fixture",
+  "records": [ { "id": "r1", "name": "Test route", "waypoints": [[21.42, 39.83], [24.47, 39.61], [25.29, 51.53]], "stars": [32349], "source": { "title": "Test source", "citation": "Test citation for a route" } } ] }

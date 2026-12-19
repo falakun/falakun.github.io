@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: LicenseRef-Proprietary
+# Ilm Studio front page - Copyright (C) 2026 Abdul, Hashim. All rights reserved.
+# Rebuilds data/impact.json each month from the github.com/datasets packages.
+name: Earth care data
+on:
+  schedule:
+    - cron: '41 5 3 * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: earth-data
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        env:
+          TOKEN: ${{ github.token }}
+        run: git clone --depth 1 --branch "${GITHUB_REF_NAME}" "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" site
+      - name: Fetch datasets
+        run: |
+          mkdir ds
+          for r in global-temp co2-ppm glacier-mass-balance sea-level-rise; do git clone -q --depth 1 "https://github.com/datasets/$r" "ds/$r"; done
+      - name: Build and test
+        working-directory: site
+        run: |
+          node tools/build-impact.js ../ds data/impact.json
+          node --test tests/*.test.js
+      - name: Commit
+        working-directory: site
+        run: |
+          git add data/impact.json
+          if git diff --cached --quiet; then echo "No new Earth care data"; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "Update Earth care data"
+          git push -q

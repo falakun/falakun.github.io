@@ -1,0 +1,109 @@
+// SPDX-License-Identifier: LicenseRef-Proprietary
+// Ilm Studio front page - Copyright (C) 2026 Abdul, Hashim. All rights reserved.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import * as A from '../vendor/astronomy.min.js';
+import { Clock, yearOf, rot, sample, careBand, fixedToEcliptic } from '../js/sim.js';
+import { galToEq, GALACTIC_CENTRE, RADIUS_KM, BODIES } from '../js/facts.js';
+import { lonLatToVec } from '../js/globe.js';
+import { validatePack, validateIndex, indexRecords } from '../js/packs.js';
+
+const deg = (r) => (r * 180) / Math.PI;
+const read = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url)));
+
+test('galactic frame: centre and north pole land on their IAU J2000 directions', () => {
+  const c = galToEq([1, 0, 0]), n = galToEq([0, 0, 1]);
+  assert.ok(Math.abs(((deg(Math.atan2(c[1], c[0])) + 360) % 360) - GALACTIC_CENTRE.ra) < 0.01);
+  assert.ok(Math.abs(deg(Math.asin(c[2])) - GALACTIC_CENTRE.dec) < 0.01);
+  assert.ok(Math.abs(((deg(Math.atan2(n[1], n[0])) + 360) % 360) - 192.85948) < 0.01);
+});
+
+test('Earth-fixed frame: the subsolar point faces the Sun', () => {
+  const t = A.MakeTime(new Date('2026-12-19T17:36:00Z'));
+  const eq = A.Equator('Sun', t, new A.Observer(0, 0, 0), true, false);
+  const lon = eq.ra * 15 - A.SiderealTime(t) * 15, lat = eq.dec;
+  const u = lonLatToVec(lon, lat), m = fixedToEcliptic(A, t), p = rot(m.rot, u[0], u[1], u[2], [0, 0, 0]);
+  const e = A.HelioVector('Earth', t), toEcl = A.Rotation_EQJ_ECL(), h = rot(toEcl.rot, e.x, e.y, e.z, [0, 0, 0]), r = Math.hypot(...h);
+  const cos = -(p[0] * h[0] + p[1] * h[1] + p[2] * h[2]) / r;
+  assert.ok(cos > 0.9999, `cos ${cos}`);
+  assert.ok(lon < -70 && lon > -100, `subsolar longitude ${lon}`); // afternoon over South America
+});
+
+test('clock: rates, pause, jump to a year and back to now', () => {
+  let now = 1_000_000;
+  const c = new Clock(() => now);
+  assert.ok(c.live);
+  c.setRate(3600); now += 1000; assert.equal(c.t, 1_000_000 + 3_600_000);
+  c.pause(true); now += 5000; assert.equal(c.t, 1_000_000 + 3_600_000); assert.equal(c.live, false);
+  c.toYear(1990); assert.equal(new Date(c.t).getUTCFullYear(), 1990);
+  c.toNow(); assert.ok(c.live);
+  assert.ok(Math.abs(yearOf(Date.UTC(2026, 6, 2, 12)) - 2026.5) < 0.01);
+});
+
+test('series sampling and the caretaking scale', () => {
+  assert.equal(sample([[2000, 1], [2010, 2]], 2005), 1.5);
+  assert.equal(sample([[2000, 1], [2010, 2]], 1999), null);
+  const scale = { green: 1.5, red: 2.0 };
+  assert.equal(careBand(1.2, scale), 'green'); assert.equal(careBand(1.7, scale), 'band'); assert.equal(careBand(2.4, scale), 'red');
+});
+
+test('impact data: each indicator is sourced, sorted and complete', () => {
+  const d = read('../data/impact.json');
+  for (const i of d.indicators) {
+    assert.ok(i.source && i.url.startsWith('https://') && i.licence, i.id);
+    assert.ok(i.measured.length > 20, i.id);
+    for (let k = 1; k < i.measured.length; k++) assert.ok(i.measured[k][0] > i.measured[k - 1][0], `${i.id} sorted`);
+  }
+  const t = d.indicators.find((i) => i.id === 'temperature');
+  assert.ok(t.measured[0][0] === 1880 && Math.abs(t.measured.filter(([y]) => y <= 1900).reduce((s, [, v]) => s + v, 0)) < 0.1, 'rebased to 1880-1900');
+  for (const s of Object.values(t.projections.scenarios)) assert.deepEqual(s.map(([y]) => y), [2030, 2050, 2090]);
+});
+
+test('stars: Hipparcos rows and 3D neighbours are in range', () => {
+  const s = read('../data/stars.json'), n = read('../data/near-stars.json');
+  assert.ok(s.rows.length > 5000 && s.rows.every(([, ra, dec, m]) => ra >= 0 && ra < 360 && Math.abs(dec) <= 90 && m <= 6.5));
+  const sirius = n.rows.find((r) => r[6] === 'Sirius');
+  assert.ok(sirius && Math.abs(Math.hypot(sirius[0], sirius[1], sirius[2]) - 2.64) < 0.05, 'Sirius at 2.64 pc');
+  assert.ok(n.licence === 'CC BY-SA 4.0');
+});
+
+test('facts: radii match the drawn sizes', () => {
+  for (const b of Object.keys(RADIUS_KM)) {
+    const shown = BODIES[b].facts[0][1].replace(/[^\d.]/g, '');
+    assert.equal(Number(shown), RADIUS_KM[b], b);
+  }
+});
+
+const goodPack = {
+  format: 'ilm-pack', version: 1, type: 'star-names', id: 'test.stars', title: 'Test star names', licence: 'Test only',
+  records: [{ id: 's1', catalogue: { hip: 32349 }, name_ar: 'TEST', source: { title: 'Test source', citation: 'Test citation' }, links: ['hip:32349'] }],
+};
+
+test('packs: a valid pack passes and is indexed by object', () => {
+  assert.deepEqual(validatePack(goodPack), []);
+  const idx = indexRecords([goodPack]);
+  assert.equal(idx.starNames.get(32349).record.name_ar, 'TEST');
+  assert.equal(idx.byObject.get('hip:32349').length, 2); // star name record and its own link
+});
+
+test('packs: problems are reported with their place', () => {
+  const bad = structuredClone(goodPack);
+  bad.version = 2; bad.records[0].source = { title: 'x' }; bad.records.push({ id: 's1', catalogue: {}, source: { title: 't', citation: 'c', url: 'http://x' }, links: ['pluto'] });
+  const p = validatePack(bad);
+  for (const m of ['version', 'records[0].source.citation', 'records[1].id: "s1" repeats', 'records[1].catalogue', 'records[1].source.url', 'records[1].links[0]', 'records[1].name_ar']) assert.ok(p.some((x) => x.includes(m)), m);
+  const tl = { ...goodPack, type: 'timeline', records: [{ id: 'e', title: 'T', kind: 'story', when: { year: 'x' }, source: { title: 't', citation: 'c' } }] };
+  const q = validatePack(tl); assert.ok(q.some((x) => x.includes('kind')) && q.some((x) => x.includes('when.year')));
+  const v = { ...goodPack, type: 'verses', records: [{ id: 'v', ref: { surah: 115, ayah: 0 }, arabic: '', translation: { text: 't', lang: 'en' }, source: { title: 't', citation: 'c' } }] };
+  const r = validatePack(v); for (const m of ['ref.surah', 'ref.ayah', 'arabic', 'translator', 'licence']) assert.ok(r.some((x) => x.includes(m)), m);
+});
+
+test('packs: the shipped index is valid and empty', () => {
+  const i = read('../packs/index.json');
+  assert.deepEqual(validateIndex(i), []); assert.equal(i.packs.length, 0);
+});
+
+test('packs: the test fixtures validate', () => {
+  for (const f of ['stars', 'events', 'routes']) assert.deepEqual(validatePack(read(`./fixtures/packs/${f}.json`)), [], f);
+  assert.deepEqual(validateIndex(read('./fixtures/packs/index.json')), []);
+});
