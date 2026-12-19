@@ -1,0 +1,11 @@
+{
+ "source": "NOAA ETOPO1 Global Relief Model, via NOAA CoastWatch ERDDAP (etopo180)",
+ "licence": "Public domain (NOAA)",
+ "width": 1441,
+ "height": 721,
+ "step_deg": 0.25,
+ "origin": "90N, 180W",
+ "encoding": "(red * 256 + green) - 11000 = metres",
+ "min_m": -10750.0,
+ "max_m": 6407.0
+}
