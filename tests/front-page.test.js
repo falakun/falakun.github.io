@@ -68,8 +68,8 @@ test('landing shows one button that opens the experience', () => {
   assert.match(html, /id="enter"[^>]*>.*Kun fayakūn/s);
 });
 
-test('the data service stays off until it is configured, and nothing protected ships in the page', () => {
+test('the page talks only to the Falakun data Worker, and nothing protected ships in the page', () => {
   const cfg = JSON.parse(readFileSync(new URL('../data/api.json', import.meta.url), 'utf8'));
-  assert.equal(cfg.url, ''); assert.equal(cfg.sitekey, '');
+  assert.match(cfg.url, /^https:\/\/falakun-data\.[\w-]+\.workers\.dev$/); assert.match(cfg.sitekey, /^0x[\w-]+$/);
   for (const f of ['js/app.js', 'js/data.js', 'index.html']) assert.doesNotMatch(readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), /hadith_|uthmani\.json|translation-/);
 });
