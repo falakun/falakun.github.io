@@ -982,3 +982,6 @@ loadAll();
     flyTo(STOPS.galaxy); setTimeout(() => gate.remove(), 1000);
   }, { once: true });
 }
+
+// Tap the copyright line to show its citation on touch screens.
+document.querySelector('.legal-line')?.addEventListener('click', (e) => e.currentTarget.parentElement.classList.toggle('open'));
