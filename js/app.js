@@ -13,6 +13,7 @@ import { OBSERVER_BODIES, localFrame, horizonRotation, azAlt, directionTo, refle
 import { ATMOSPHERES, skyRadiance, tone } from './atmo.js';
 import { earthDay, moonFacts, moonlightOnEarth, bodyDay, toCsv, toIcs } from './light.js';
 import { Weather, WEATHER_LAYERS, weatherColour, colourOutlook, bilinear } from './weather.js';
+import { SHAPES, geoidGrid, reliefGrid, sampleGrid, surfaceRadius, hypsoColour, geoidColour, slope } from './shape.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('view'), ctx = canvas.getContext('2d');
@@ -35,17 +36,24 @@ const S = {
   space: { yaw: 180.02, pitch: 29.81, logS: STOPS.galaxy }, // looking down on the galactic plane
   sky: { az: 180, alt: 30, fov: 100 },
   place: 'makkah', obs: null, obsBody: 'Earth', bodyLat: 0, bodyLon: 0,
-  layers: { milkyway: true, stars: true, near: true, planets: true, moon: true, gps: true, glonass: true, galileo: true, beidou: true, starlink: false, daylight: true, care: true, packStars: true, packRoutes: true, packEvents: true, 'clouds-total': true, precip: false, temp: false, wind: false },
+  layers: { milkyway: true, stars: true, near: true, planets: true, moon: true, gps: true, glonass: true, galileo: true, beidou: true, starlink: false, daylight: true, care: true, packStars: true, packRoutes: true, packEvents: true, 'clouds-total': true, precip: false, temp: false, wind: false, relief: false, geoid: false },
   sats: new Map(), satEpoch: 0, satT: 0, land: [], stars: null, near: null, impact: null, scenario: 'SSP2-4.5',
   packs: { byObject: new Map(), starNames: new Map(), routes: [], events: [] }, packProblems: [], packCount: 0,
   picks: [], selected: null, dirty: true,
   wx: new Weather(), wxImg: document.createElement('canvas'),
+  shape: { mode: 'true', geoid: null, relief: null, img: document.createElement('canvas') },
   bg: document.createElement('canvas'), bgKey: '', shade: document.createElement('canvas'), shadeKey: '',
 };
 S.shade.width = S.shade.height = 160;
 const P = [0, 0, 0], Q = [0, 0, 0];
 
 // ---------- data ----------
+/** Loads a PNG and returns its pixels. */
+const getPixels = (u) => new Promise((ok, no) => {
+  const img = new Image(); img.decoding = 'async';
+  img.onload = () => { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0); ok({ rgba: g.getImageData(0, 0, c.width, c.height).data, w: c.width, h: c.height }); };
+  img.onerror = () => no(new Error(u)); img.src = u;
+});
 const getJSON = async (u) => { const r = await fetch(u, { cache: 'no-cache' }); if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.json(); };
 
 async function loadAll() {
@@ -66,6 +74,8 @@ async function loadAll() {
     getJSON('data/impact.json').then((d) => { S.impact = d; renderCare(); }),
     getJSON('data/sats-nav.json').then(addSats),
     S.wx.load().catch(() => {}),
+    getPixels('data/geoid.png').then(({ rgba, w, h }) => { S.shape.geoid = geoidGrid(rgba, w, h); }).catch(() => {}),
+    getPixels('data/relief/earth.png').then(({ rgba, w, h }) => { S.shape.relief = reliefGrid(rgba, w, h); }).catch(() => {}),
   ]);
   S.wx.onload = () => { S.dirty = true; };
   S.dirty = true;
@@ -341,6 +351,7 @@ function earthshineTint() {
 
 function drawGlobe(v, E, R, care) {
   const [x, y] = E, M = F.fixedToEcl.rot;
+  if (S.shape.mode !== 'true' && R > 25 && (S.shape.geoid || S.shape.relief)) { drawShaped(v, x, y, R, care); return; }
   if (care) { const g = ctx.createRadialGradient(x, y, R * 0.98, x, y, R * 1.12); g.addColorStop(0, CARE[care] + 'aa'); g.addColorStop(1, CARE[care] + '00'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, R * 1.12, 0, Math.PI * 2); ctx.fill(); }
   const oc = ctx.createRadialGradient(x - R * 0.3, y - R * 0.35, R * 0.1, x, y, R); oc.addColorStop(0, '#1a3a6a'); oc.addColorStop(1, '#0b1d3d');
   ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.fillStyle = oc; ctx.fill();
@@ -355,10 +366,57 @@ function drawGlobe(v, E, R, care) {
     if (any) ctx.fill();
   }
   if (S.layers.packRoutes && S.packs.routes.length && R > 30) drawRoutesOnGlobe(v, x, y, R);
+  if (R > 25 && ((S.layers.relief && S.shape.relief) || (S.layers.geoid && S.shape.geoid))) { surfaceRaster(v, R, 1, false); ctx.drawImage(S.shape.img, x - R, y - R, R * 2, R * 2); }
   if (R > 25) drawWeather(v, x, y, R);
   project(v, ...F.sunDir, Q); shadeMask(Q); ctx.drawImage(S.shade, x - R, y - R, R * 2, R * 2);
   ctx.restore();
   ctx.strokeStyle = care ? CARE[care] : 'rgba(111,182,255,.45)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.stroke();
+}
+
+/**
+ * Draws the Earth's surface into S.shape.img by tracing each pixel back to the surface.
+ * ext is the half-width of the image in Earth radii; lit means the image carries its own day and night.
+ * The surface is the WGS84 ellipsoid plus the geoid and land height, scaled by the shape mode.
+ */
+function surfaceRaster(v, R, ext, lit) {
+  const sh = S.shape, mode = SHAPES[sh.mode], N = Math.min(lit ? 300 : 260, Math.round(R * ext * 1.3)), cv = sh.img; cv.width = cv.height = N;
+  const g = cv.getContext('2d'), img = g.createImageData(N, N), d = img.data, M = F.fixedToEcl.rot, c = [0, 0, 0], c2 = [0, 0, 0];
+  const sE = F.sunDir, sun = [0, 1, 2].map((i) => M[i][0] * sE[0] + M[i][1] * sE[1] + M[i][2] * sE[2]); // Sun direction, Earth-fixed
+  const showRelief = sh.relief && (S.layers.relief || (lit && sh.mode === 'relief')), showGeoid = sh.geoid && (S.layers.geoid || (lit && sh.mode === 'geoid'));
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const px = ((2 * (i + 0.5)) / N - 1) * ext, py = (1 - (2 * (j + 0.5)) / N) * ext, r2 = px * px + py * py; if (r2 > ext * ext) continue;
+    let r = lit ? ext : 1, lat = 0, lon = 0, ok = true;
+    for (let k = 0; k < (lit ? 6 : 1); k++) { // settle on the surface radius under this pixel
+      if (r * r <= r2) { ok = false; break; }
+      const pz = Math.sqrt(r * r - r2) / r, qx = px / r, qy = py / r;
+      const y1 = qx, x1 = -qy * v.sp + pz * v.cp, z = qy * v.cp + pz * v.sp, ex = x1 * v.cl - y1 * v.sl, ey = x1 * v.sl + y1 * v.cl;
+      const fx = M[0][0] * ex + M[0][1] * ey + M[0][2] * z, fy = M[1][0] * ex + M[1][1] * ey + M[1][2] * z, fz = M[2][0] * ex + M[2][1] * ey + M[2][2] * z;
+      lat = Math.asin(Math.max(-1, Math.min(1, fz))) / D2R; lon = Math.atan2(fy, fx) / D2R;
+      if (!lit) break; r = surfaceRadius(lat, lon, mode, sh.geoid, sh.relief);
+    }
+    if (!ok || (!lit && r2 > 1)) continue;
+    const q = (j * N + i) * 4, cl = Math.cos(lat * D2R), sl = Math.sin(lat * D2R), co = Math.cos(lon * D2R), so = Math.sin(lon * D2R);
+    const up = [cl * co, cl * so, sl], sUp = up[0] * sun[0] + up[1] * sun[1] + up[2] * sun[2];
+    let a = 255, light = 1;
+    if (showRelief) {
+      const h = sampleGrid(sh.relief, lat, lon); hypsoColour(h, c);
+      const [ge, gn] = slope(sh.relief, lat, lon), k = 12; // shaded-relief convention: slopes drawn 12 times steeper
+      const sEast = -so * sun[0] + co * sun[1], sNorth = -sl * co * sun[0] - sl * so * sun[1] + cl * sun[2];
+      const nx = -ge * k, ny = -gn * k, nl = Math.hypot(nx, ny, 1), dot = (nx * sEast + ny * sNorth + sUp) / nl;
+      light = lit ? 0.06 + 0.94 * Math.max(0, dot) : Math.max(0.55, Math.min(1.35, 1 + (dot - sUp) * 2.2));
+    } else if (lit) { c[0] = 40; c[1] = 64; c[2] = 100; light = 0.06 + 0.94 * Math.max(0, sUp); } else a = 0;
+    if (showGeoid) { geoidColour(sampleGrid(sh.geoid, lat, lon), c2); const t = a ? 0.55 : 1; c[0] = a ? c[0] * (1 - t) + c2[0] * t : c2[0]; c[1] = a ? c[1] * (1 - t) + c2[1] * t : c2[1]; c[2] = a ? c[2] * (1 - t) + c2[2] * t : c2[2]; a = lit || a ? 255 : 150; }
+    d[q] = Math.min(255, c[0] * light); d[q + 1] = Math.min(255, c[1] * light); d[q + 2] = Math.min(255, c[2] * light); d[q + 3] = a;
+  }
+  g.putImageData(img, 0, 0); ctx.imageSmoothingEnabled = true;
+}
+
+/** The Earth drawn with an exaggerated shape: the raster carries its own outline, light and colour. */
+function drawShaped(v, x, y, R, care) {
+  const mode = SHAPES[S.shape.mode], ext = 1 + (mode.geoid ? 110 * mode.geoid : 0) / 6378137 + (mode.relief ? 8900 * mode.relief : 0) / 6378137;
+  if (care) { const g = ctx.createRadialGradient(x, y, R * 0.98, x, y, R * ext * 1.1); g.addColorStop(0, CARE[care] + 'aa'); g.addColorStop(1, CARE[care] + '00'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, R * ext * 1.1, 0, Math.PI * 2); ctx.fill(); }
+  surfaceRaster(v, R, ext, true); ctx.drawImage(S.shape.img, x - R * ext, y - R * ext, R * 2 * ext, R * 2 * ext);
+  ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); // the true-size sphere for comparison
 }
 
 /** Weather layers drawn onto the globe by mapping each pixel back to latitude and longitude. */
@@ -640,6 +698,7 @@ const LAYER_GROUPS = () => [
   ['Space', [['milkyway', 'Milky Way', '#aab4e6'], ['stars', 'Stars', '#e8ecf8', S.stars?.rows.length], ['near', 'Nearby stars in 3D', '#cfd8ff', S.near?.rows.length], ['planets', 'Sun and planets', '#ffd27a', 8], ['moon', 'Moon', '#d9dbe4']]],
   ['Satellites', Object.entries(SAT_GROUPS).map(([k, c]) => [k, S.sats.get(k)?.name || (k === 'starlink' ? 'Starlink' : k.toUpperCase()), c, S.sats.get(k)?.recs.length])],
   ['Weather', WEATHER_LAYERS.map(([k, n, c]) => [k, n, c, null])],
+  ['True shape', [['relief', 'Relief and sea floor', '#86704c', S.shape.relief ? null : 0], ['geoid', 'Geoid height', '#ec9670', S.shape.geoid ? null : 0]]],
   ['Earth care', [['care', 'Caretaking colour on Earth', '#3ccf8e']]],
   ['Data packs', [['packStars', 'Star names', '#f2c46d', S.packs.starNames.size], ['packRoutes', 'Navigation routes', '#f2c46d', S.packs.routes.length], ['packEvents', 'Timeline events', '#f2c46d', S.packs.events.length]]],
 ];
@@ -653,10 +712,16 @@ function renderLayers() {
     head.addEventListener('click', () => { const o = list.hidden; list.hidden = !o; head.setAttribute('aria-expanded', String(o)); o ? openGroups.add(group) : openGroups.delete(group); });
     for (const [k, name, color, count] of items) {
       const id = `l-${k}`, row = document.createElement('label'); row.className = 'lr'; row.htmlFor = id;
-      const empty = group === 'Data packs' && !count;
-      row.innerHTML = `<input type="checkbox" role="switch" id="${id}"${S.layers[k] ? ' checked' : ''}${empty ? ' disabled' : ''}><i style="background:${color}"></i><span>${esc(name)}</span><b>${empty ? 'Not connected' : count != null ? Number(count).toLocaleString('en') : ''}</b>`;
+      const empty = (group === 'Data packs' || group === 'True shape') && count === 0 || (group === 'Data packs' && !count), why = group === 'True shape' ? 'Not loaded' : 'Not connected';
+      row.innerHTML = `<input type="checkbox" role="switch" id="${id}"${S.layers[k] ? ' checked' : ''}${empty ? ' disabled' : ''}><i style="background:${color}"></i><span>${esc(name)}</span><b>${empty ? why : count != null ? Number(count).toLocaleString('en') : ''}</b>`;
       row.firstChild.addEventListener('change', (e) => { S.layers[k] = e.target.checked; S.satT = 0; if (k === 'starlink' && e.target.checked) loadStarlink(); if (k === 'packEvents') renderEvents(); S.dirty = true; });
       list.append(row);
+    }
+    if (group === 'True shape') {
+      const sc = document.createElement('label'); sc.className = 'lr sc'; sc.innerHTML = `<span>Shape</span><select id="shape-mode" aria-label="Shape">${Object.entries(SHAPES).map(([k, m]) => `<option value="${k}"${k === S.shape.mode ? ' selected' : ''}>${esc(m.label)}</option>`).join('')}</select>`;
+      sc.querySelector('select').addEventListener('change', (e) => { S.shape.mode = e.target.value; S.dirty = true; });
+      const note = document.createElement('p'); note.className = 'lg-note'; note.textContent = 'WGS84 ellipsoid with the EGM96 geoid. Exaggerated shapes show the true-size sphere as a dashed line.';
+      list.append(sc, note);
     }
     if (group === 'Earth care') { const ul = document.createElement('ul'); ul.id = 'care-list'; ul.className = 'care-list'; const sc = document.createElement('label'); sc.className = 'lr sc'; sc.innerHTML = '<span>Projection scenario</span>'; sc.append($('scenario')); list.append(sc, ul); }
     sec.append(head, list); box.append(sec);

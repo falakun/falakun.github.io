@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { inflateSync } from 'node:zlib';
 import * as A from '../vendor/astronomy.min.js';
 import { Clock, yearOf, rot, sample, careBand, fixedToEcliptic } from '../js/sim.js';
 import { galToEq, GALACTIC_CENTRE, RADIUS_KM, BODIES } from '../js/facts.js';
@@ -136,3 +137,38 @@ test('weather: decoding and the colour outlook', async () => {
   assert.equal(colourOutlook(5, 40, 50, 50).label, 'Vivid colour likely');
   assert.equal(colourOutlook(95, 40, 50, 50).label, 'Muted');
 });
+
+test('true shape: ellipsoid radius, geoid grid and sampling', async () => {
+  const { ellipsoidRadius, WGS84, geoidGrid, reliefGrid, sampleGrid, surfaceRadius, SHAPES } = await import('../js/shape.js');
+  assert.equal(ellipsoidRadius(0), 1);
+  assert.ok(Math.abs(ellipsoidRadius(90) - (1 - WGS84.f)) < 1e-12); // polar radius b = a(1 - f)
+  // Geoid PNG: 360 x 181, metres + 128. Known values from EGM96: about +85 m near New Guinea, about -106 m south of India.
+  const png = readGreyPng(readFileSync(new URL('../data/geoid.png', import.meta.url)));
+  const g = geoidGrid(png.data, png.width, png.height);
+  assert.ok(sampleGrid(g, -4, 145) > 60); assert.ok(sampleGrid(g, 5, 78) < -90);
+  assert.ok(surfaceRadius(5, 78, SHAPES.geoid, g, null) < 1 - 0.1); // a dent of over a tenth at 10,000 times
+  // Relief grid with a repeated last column: west of 180 and east of -180 sample the same values.
+  const w = 5, h = 3, rgba = new Uint8ClampedArray(w * h * 4);
+  for (let i = 0; i < w * h; i++) { const m = (i % w === 4 ? 0 : (i % w) * 100) + 11000; rgba[i * 4] = m >> 8; rgba[i * 4 + 1] = m & 255; }
+  const r = reliefGrid(rgba, w, h);
+  assert.equal(sampleGrid(r, 0, -180), 0); assert.equal(sampleGrid(r, 0, -90), 100); assert.ok(Math.abs(sampleGrid(r, 0, 179.999)) < 1);
+});
+
+/** Minimal reader for an 8-bit greyscale, non-interlaced PNG; returns RGBA so it matches what a canvas gives. */
+function readGreyPng(buf) {
+  const width = buf.readUInt32BE(16), height = buf.readUInt32BE(20), parts = [];
+  assert.equal(buf[24], 8); assert.equal(buf[25], 0); // 8-bit greyscale
+  for (let o = 8; o < buf.length;) { const n = buf.readUInt32BE(o), type = buf.toString('ascii', o + 4, o + 8); if (type === 'IDAT') parts.push(buf.subarray(o + 8, o + 8 + n)); o += 12 + n; }
+  const raw = inflateSync(Buffer.concat(parts)), out = new Uint8Array(width * height), prev = new Uint8Array(width);
+  for (let y = 0; y < height; y++) {
+    const f = raw[y * (width + 1)], row = raw.subarray(y * (width + 1) + 1, (y + 1) * (width + 1)), cur = new Uint8Array(width);
+    for (let x = 0; x < width; x++) {
+      const a = x ? cur[x - 1] : 0, b = prev[x], c = x ? prev[x - 1] : 0, p = a + b - c;
+      const pr = Math.abs(p - a) <= Math.abs(p - b) && Math.abs(p - a) <= Math.abs(p - c) ? a : Math.abs(p - b) <= Math.abs(p - c) ? b : c;
+      cur[x] = (row[x] + [0, a, b, (a + b) >> 1, pr][f]) & 255;
+    }
+    out.set(cur, y * width); prev.set(cur);
+  }
+  const data = new Uint8Array(width * height * 4); for (let i = 0; i < out.length; i++) { data[i * 4] = data[i * 4 + 1] = data[i * 4 + 2] = out[i]; data[i * 4 + 3] = 255; }
+  return { width, height, data };
+}
