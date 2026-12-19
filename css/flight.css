@@ -104,13 +104,13 @@ body.flying .ui { visibility: hidden; }
   .fl-mtitle { flex-direction: row; justify-content: space-between; align-items: baseline; gap: 10px; padding: 4px 10px; }
   .fl-mtitle b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; } .fl-mtitle span { flex: none; }
   .fl-tele, .fl-orbit { top: auto; width: auto; left: var(--l); right: var(--r); grid-template-columns: repeat(3, 1fr); gap: 2px 8px; padding: 6px 8px; }
-  .fl-tele { top: calc(var(--t) + 90px); } .fl-orbit { top: calc(var(--t) + 180px); }
+  .fl-tele { top: calc(var(--t) + 90px); } .fl-orbit { top: calc(var(--t) + 196px); }
   .fl-tele dt, .fl-orbit dt { line-height: 13px; } .fl-tele dd, .fl-orbit dd { line-height: 15px; }
   .fl-tele > div, .fl-orbit > div { flex-direction: column; gap: 0; }
   .fl-tele dd, .fl-orbit dd { text-align: left; font-size: 12px; } .fl-tele dt, .fl-orbit dt { font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .fl-tele .w, .fl-orbit .w, .fl-orbit > div:not(.k) { display: none; }
   .fl-mission.open ~ .fl-tele { visibility: hidden; }
-  .fl-msgs { top: auto; bottom: calc(var(--b) + 300px); }
+  .fl-msgs { top: auto; bottom: calc(var(--b) + 332px); }
   .fl-tbtns button { min-width: 46px; }
   .fl-bottom { display: contents; }
   .fl-attwrap { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--b) + 60px); }

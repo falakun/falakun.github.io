@@ -10,6 +10,9 @@ import { MISSIONS, MissionRun, Session } from './missions.js';
 import { Controls } from './input.js';
 import { View, Attitude, fmtDist, fmtDur } from './view.js';
 import { Hud, HELP_HTML, infoHtml, esc, num } from './hud.js';
+
+/** How to lift off on this device: the throttle slider on a touch screen, Z on a keyboard. */
+const LIFTOFF_HINT = () => (matchMedia('(pointer: coarse)').matches ? 'Push the throttle slider to the top to lift off.' : 'Press Z for full throttle to lift off.');
 import { reliefGrid } from '../shape.js';
 
 let current = null;
@@ -142,7 +145,7 @@ export async function open(opts) {
   function attitudeRetro(f) { const n = f.computeNav(); const v = scale(unit(n.rel.v), -1); return attitude(v, n.up); }
   async function startMission(i, how) {
     if (i < 0) { // free flight from the pad
-      fl = newFlight(); x.game = { idx: -1, run: null, snap: fl.snapshot(), how: 'pad' }; begin(); fl.say('Free flight. Press Z for full throttle to lift off.'); return;
+      fl = newFlight(); x.game = { idx: -1, run: null, snap: fl.snapshot(), how: 'pad' }; begin(); fl.say(`Free flight. ${LIFTOFF_HINT()}`); return;
     }
     if (how === 'pad') fl = newFlight();
     else if (how === 'quick') { if (!(await quickState(i))) { fl.say('No low satellite is loaded, so this mission cannot start here.', 'warn'); openStart(); return; } }
@@ -152,7 +155,7 @@ export async function open(opts) {
     x.game = { idx: i, run: new MissionRun(m, { startT: fl.t, startDv: fl.dvUsed, ideal }), snap: fl.snapshot(), how, target: fl.target };
     x.forecast = null; x.fcAt = 0; x.tli = i === 3 ? tliPoint(fl) : null;
     begin();
-    fl.say(`Mission ${i + 1}: ${m.title}.${i === 0 ? ' Press Z for full throttle to lift off.' : ''}`);
+    fl.say(`Mission ${i + 1}: ${m.title}.${i === 0 ? ` ${LIFTOFF_HINT()}` : ''}`);
     if (fl.target && i === 2) fl.say(`Target: ${fl.target.name}, catalogue number ${fl.target.id}.`);
   }
   function begin() { started = true; fl.paused = false; hud.close(); }
