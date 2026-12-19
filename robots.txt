@@ -1,4 +1,4 @@
-# Ilm Studio asks AI and machine-learning crawlers not to collect this site.
+# Falakun asks AI and machine-learning crawlers not to collect this site.
 User-agent: GPTBot
 Disallow: /
 User-agent: ChatGPT-User

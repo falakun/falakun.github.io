@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
-// Ilm Studio front page - Copyright (C) 2026 Abdul, Hashim. All rights reserved.
+// Falakun front page - Copyright (C) 2026 Abdul, Hashim. All rights reserved.
 // NOAA GFS grids (written by tools/fetch-gfs.py): loading, sampling and colours.
 
 export const WEATHER_LAYERS = [

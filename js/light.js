@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
-// Ilm Studio front page - Copyright (C) 2026 Abdul, Hashim. All rights reserved.
+// Falakun front page - Copyright (C) 2026 Abdul, Hashim. All rights reserved.
 // Light planner: twilight, blue and golden hour, Moon, eclipses and night-sky light for a place and day.
 import { sunEvents, sunAzAlt, localSolarTime, solarDay, reflectedLight, NOT_MODELLED, directionTo, localFrame, azAlt } from './bodies.js';
 
@@ -78,6 +78,6 @@ export function toCsv(day, place) {
 /** iCalendar text with one event per golden and blue hour. */
 export function toIcs(day, place) {
   const fmt = (d) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z'), now = fmt(new Date());
-  const ev = day.bands.map((b, i) => ['BEGIN:VEVENT', `UID:${fmt(b.from)}-${i}@ilm-studio.github.io`, `DTSTAMP:${now}`, `DTSTART:${fmt(b.from)}`, `DTEND:${fmt(b.to)}`, `SUMMARY:${b.label} (${place.replace(/[,;\\]/g, ' ')})`, 'END:VEVENT'].join('\r\n'));
-  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Ilm Studio//Light planner//EN', ...ev, 'END:VCALENDAR'].join('\r\n');
+  const ev = day.bands.map((b, i) => ['BEGIN:VEVENT', `UID:${fmt(b.from)}-${i}@falakun.github.io`, `DTSTAMP:${now}`, `DTSTART:${fmt(b.from)}`, `DTEND:${fmt(b.to)}`, `SUMMARY:${b.label} (${place.replace(/[,;\\]/g, ' ')})`, 'END:VEVENT'].join('\r\n'));
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Falakun//Light planner//EN', ...ev, 'END:VCALENDAR'].join('\r\n');
 }

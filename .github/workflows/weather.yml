@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-Proprietary
-# Ilm Studio front page - Copyright (C) 2026 Abdul, Hashim. All rights reserved.
+# Falakun front page - Copyright (C) 2026 Abdul, Hashim. All rights reserved.
 # Converts the latest NOAA GFS run into small PNG grids under data/weather every six hours.
 name: Weather
 on:

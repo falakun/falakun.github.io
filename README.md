@@ -1,6 +1,6 @@
-# ilm-studio.github.io
+# falakun.github.io
 
-The Ilm Studio live view, served by GitHub Pages at https://ilm-studio.github.io/: the Milky Way, nearby stars, the Solar System, the Earth and its satellites, and the sky from a place on Earth, on one clock.
+The Falakun live view, served by GitHub Pages at https://falakun.github.io/: the Milky Way, nearby stars, the Solar System, the Earth and its satellites, and the sky from a place on Earth, on one clock.
 
 - `index.html`, `css/`, `js/`: the page. Positions are computed in the browser.
 - `data/`: stars, land outlines, satellite orbital elements (refreshed every six hours by the Orbital data workflow) and Earth care series (refreshed monthly by the Earth care data workflow).

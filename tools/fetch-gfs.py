@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-Proprietary
-# Ilm Studio front page - Copyright (C) 2026 Abdul, Hashim. All rights reserved.
+# Falakun front page - Copyright (C) 2026 Abdul, Hashim. All rights reserved.
 """Fetches NOAA GFS 1-degree fields from NOMADS and writes 8-bit PNG grids for the page.
 
 Usage: python3 tools/fetch-gfs.py data/weather
@@ -56,7 +56,7 @@ def url(cycle, fh):
 def get(u, tries=3):
     for i in range(tries):
         try:
-            req = urllib.request.Request(u, headers={"User-Agent": "ilm-studio-front-page"})
+            req = urllib.request.Request(u, headers={"User-Agent": "falakun-front-page"})
             with urllib.request.urlopen(req, timeout=60) as r:
                 return r.read()
         except Exception as e:  # noqa: BLE001 - network errors are retried

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
-// Ilm Studio front page - Copyright (C) 2026 Abdul, Hashim. All rights reserved.
+// Falakun front page - Copyright (C) 2026 Abdul, Hashim. All rights reserved.
 // Checks data packs and pack indexes against the format in docs/PACKS.md.
 // Usage: node tools/validate-pack.js <file.json> [more files...]
 // Exits with 1 when any file has a problem.

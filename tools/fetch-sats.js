@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
-// Ilm Studio front page - Copyright (C) 2026 Abdul, Hashim. All rights reserved.
+// Falakun front page - Copyright (C) 2026 Abdul, Hashim. All rights reserved.
 // Fetches navigation and Starlink orbital elements from CelesTrak and writes
 // compact files under data/. Usage: node tools/fetch-sats.js [outDir]
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
@@ -14,7 +14,7 @@ const FILES = {
 };
 
 async function group(slug) {
-  const res = await fetch(BASE + slug, { headers: { 'user-agent': 'ilm-studio-front-page' } });
+  const res = await fetch(BASE + slug, { headers: { 'user-agent': 'falakun-front-page' } });
   const body = await res.text();
   if (!res.ok || body[0] !== '[') throw new Error(`${slug}: HTTP ${res.status} ${body.slice(0, 80)}`);
   return JSON.parse(body);

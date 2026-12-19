@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
-// Ilm Studio front page - Copyright (C) 2026 Abdul, Hashim. All rights reserved.
+// Falakun front page - Copyright (C) 2026 Abdul, Hashim. All rights reserved.
 // Builds data/impact.json from clones of the github.com/datasets repositories
 // global-temp, co2-ppm, glacier-mass-balance and sea-level-rise.
 // Usage: node tools/build-impact.js <datasets-dir> [out]
