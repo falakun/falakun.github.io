@@ -9,6 +9,7 @@
 | Natural Earth land, 1:110m | 4.1.0, via world-atlas 2.0.2 (ISC) | Public domain | `data/land.json` | Made with Natural Earth |
 | EGM96 geoid heights, 1 degree | NGA EGM96, sampled with egm96-universal 1.1.1 | MIT (egm96-universal); EGM96 is a US Government work | `data/geoid.png`; licence text in `vendor/egm96-universal.LICENSE.md` | Copyright (c) 2020 Nicolas Vanhoren; NGA |
 | NOAA ETOPO1 global relief, 0.25 degree | via NOAA CoastWatch ERDDAP (etopo180) | Public domain (NOAA) | `data/relief/earth.png`, built by `tools/fetch-relief.py` | NOAA National Centers for Environmental Information |
+| NASA LRO LOLA LDEM_4 and MGS MOLA MEGDR, 0.25 degree | NASA PDS Geosciences Node | Public domain (NASA) | `data/relief/moon.png`, `data/relief/mars.png`, built by `tools/fetch-terrain.py` | NASA LRO LOLA team; NASA MGS MOLA team |
 | CelesTrak GP orbital elements | refreshed every six hours | Published by CelesTrak for public use; fetched no more than once every two hours per group | `data/sats-*.json` | Orbital data: CelesTrak |
 | NASA GISTEMP v4 | via github.com/datasets/global-temp (CC BY 4.0 packaging) | US Government work | `data/impact.json` | NASA GISS |
 | NOAA GML Mauna Loa CO2 | via github.com/datasets/co2-ppm | US Government work | `data/impact.json` | NOAA Global Monitoring Laboratory |

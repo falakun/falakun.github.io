@@ -172,3 +172,13 @@ function readGreyPng(buf) {
   const data = new Uint8Array(width * height * 4); for (let i = 0; i < out.length; i++) { data[i * 4] = data[i * 4 + 1] = data[i * 4 + 2] = out[i]; data[i * 4 + 3] = 255; }
   return { width, height, data };
 }
+
+test('relief files: Earth, Moon and Mars heights in known ranges', () => {
+  for (const [file, lo, hi] of [['earth', -11000, -9000], ['moon', -9200, -8000], ['mars', -8300, -7000]]) {
+    const meta = file === 'earth' ? JSON.parse(readFileSync(new URL('../data/relief/meta.json', import.meta.url))) : JSON.parse(readFileSync(new URL('../data/relief/bodies.json', import.meta.url)))[file];
+    assert.ok(meta.min_m > lo && meta.min_m < hi, `${file} lowest point ${meta.min_m}`);
+    assert.equal(meta.width, 1441); assert.equal(meta.height, 721);
+  }
+  const b = JSON.parse(readFileSync(new URL('../data/relief/bodies.json', import.meta.url)));
+  assert.ok(b.mars.max_m > 20000, 'Olympus Mons'); assert.ok(b.moon.max_m > 9000 && b.moon.max_m < 11000, 'Selenean summit');
+});
