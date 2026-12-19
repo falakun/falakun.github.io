@@ -1,0 +1,24 @@
+{
+ "moon": {
+  "source": "LRO LOLA LDEM_4 (Lunar Orbiter Laser Altimeter gridded data record), NASA PDS Geosciences Node",
+  "licence": "Public domain (NASA)",
+  "reference": "1737.4 km sphere",
+  "width": 1441,
+  "height": 721,
+  "origin": "90N, 180W",
+  "encoding": "(red * 256 + green) - 11000 = metres",
+  "min_m": -8510.5,
+  "max_m": 10208.625
+ },
+ "mars": {
+  "source": "MGS MOLA MEGDR megt90n000cb (Mars Orbiter Laser Altimeter mission experiment gridded data record), NASA PDS Geosciences Node",
+  "licence": "Public domain (NASA)",
+  "reference": "Mars areoid",
+  "width": 1441,
+  "height": 721,
+  "origin": "90N, 180W",
+  "encoding": "(red * 256 + green) - 11000 = metres",
+  "min_m": -7696.0,
+  "max_m": 21074.0
+ }
+}
