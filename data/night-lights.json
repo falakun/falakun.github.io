@@ -1,0 +1,10 @@
+{
+ "source": "NASA Earth Observatory, Black Marble 2016 (BlackMarble_2016_01deg_gray.jpg), from Suomi NPP VIIRS",
+ "url": "https://assets.science.nasa.gov/content/dam/science/esd/eo/images/imagerecords/144000/144897/BlackMarble_2016_01deg_gray.jpg",
+ "licence": "Public domain (NASA)",
+ "width": 1440,
+ "height": 720,
+ "step_deg": 0.25,
+ "origin": "90N, 180W, cell-centred",
+ "encoding": "grey 0-255, relative night-time radiance as in the source map"
+}
