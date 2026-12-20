@@ -1287,4 +1287,7 @@ loadAll();
 }
 
 // Tap the copyright line to show its citation on touch screens.
-document.querySelector('.legal-line')?.addEventListener('click', (e) => e.currentTarget.parentElement.classList.toggle('open'));
+{ const legal = document.querySelector('.legal'), chip = legal?.querySelector('.legal-line');
+  const setOpen = (on) => { legal.classList.toggle('open', on); chip.setAttribute('aria-expanded', String(on)); };
+  chip?.addEventListener('click', () => setOpen(!legal.classList.contains('open')));
+  addEventListener('pointerdown', (e) => { if (legal && !legal.contains(e.target)) setOpen(false); }); }
