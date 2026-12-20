@@ -7,7 +7,7 @@ Needs: pip install pillow numpy
 
 Source: NASA Earth Observatory, "Earth at Night" Black Marble 2016, greyscale, 0.1 degree (3600 x 1800, plate carree,
 row 0 at 90N, column 0 at 180W), made from Suomi NPP VIIRS day-night band data. Public domain (NASA).
-It is downloaded only from NASA's own server, eoimages.gsfc.nasa.gov; if the 0.1 degree file is not there the 3 km
+It is downloaded only from NASA's own server, assets.science.nasa.gov; if the 0.1 degree file is not there the 3 km
 file from the same record is used and averaged down.
 
 Output: night-lights.png, 1440 x 720 (0.25 degree cells), 8-bit grey, cell-centred, row 0 at 90N, column 0 at 180W;
@@ -24,8 +24,8 @@ import numpy as np
 from PIL import Image
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "data"
-BASE = "https://eoimages.gsfc.nasa.gov/images/imagerecords/144000/144898/"
-FILES = ["BlackMarble_2016_01deg_gray_geo.tif", "BlackMarble_2016_3km_gray_geo.tif"]  # 0.1 degree first, then 3 km
+BASE = "https://assets.science.nasa.gov/content/dam/science/esd/eo/images/imagerecords/144000/144897/"
+FILES = ["BlackMarble_2016_01deg_gray.jpg", "BlackMarble_2016_01deg_gray_geo.tif", "BlackMarble_2016_3km_gray.jpg"]  # 0.1 degree first, then 3 km
 W, H = 1440, 720
 
 
@@ -33,7 +33,7 @@ def fetch(url):
     for attempt in range(4):
         try:
             req = urllib.request.Request(url, headers={"User-Agent": "falakun-front-page"})
-            with urllib.request.urlopen(req, timeout=600) as r:
+            with urllib.request.urlopen(req, timeout=120) as r:
                 return r.read()
         except urllib.error.HTTPError as e:
             if e.code == 404:
