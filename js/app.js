@@ -10,6 +10,7 @@ import { Clock, RATES, RATE_LABEL, yearOf, rot, sample, careBand, fixedToEclipti
 import { BODIES, PLANETS, RADIUS_KM, PERIOD_DAYS, GALACTIC_CENTRE, galToEq, SOURCES } from './facts.js';
 import { loadPacks, indexRecords } from './packs.js';
 import * as DATA from './data.js';
+import { supportHtml, watchSupport } from './support.js';
 import { OBSERVER_BODIES, localFrame, horizonRotation, azAlt, directionTo, reflectedLight, NOT_MODELLED } from './bodies.js';
 import { ATMOSPHERES, skyRadiance, tone } from './atmo.js';
 import { earthDay, moonFacts, moonlightOnEarth, bodyDay, toCsv, toIcs } from './light.js';
@@ -942,7 +943,7 @@ function renderInfo() {
     title = nm ? nm[0] : `HIP ${hip}`; objId = `hip:${hip}`;
     live = [['Catalogue', `HIP ${hip}`], ['Magnitude', mag.toFixed(2)], ['Constellation', A.Constellation(ra / 15, dec).name]]; src = [SOURCES.hipparcos];
     const st = item(`/v1/star/${hip}`, renderInfo);
-    if (st?.data?.arabic) { const a = st.data.arabic; extra = `<section class="pk"><p class="ar" lang="ar" dir="rtl">${esc(a.script)}</p><p>${esc(a.transliteration)}${a.meaning ? `: ${esc(a.meaning)}` : ''}</p><p class="cite">${esc(st.data.sources.join(', '))}</p>${noticeHtml(st)}</section>`; }
+    if (st?.data?.arabic) { const a = st.data.arabic; extra = `<section class="pk"><p class="ar" lang="ar" dir="rtl">${esc(a.script)}</p><p>${esc(a.transliteration)}${a.meaning ? `: ${esc(a.meaning)}` : ''}</p><p class="cite">${esc(st.data.sources.join(', '))}</p>${supportHtml(st.data.support, `star:${hip}`)}${noticeHtml(st)}</section>`; }
   } else if (o.kind === 'near') {
     const [x, y, z, am, , hip, name] = S.near.rows[o.i], d = Math.hypot(x, y, z);
     title = name || `HIP ${hip}`; objId = hip ? `hip:${hip}` : null;
@@ -1197,7 +1198,7 @@ function renderLight() {
       for (const [k, label] of [['fajr', 'Fajr'], ['sunrise', 'Sunrise'], ['zuhr', 'Ẓuhr'], ['asr', 'ʿAṣr'], ['maghrib', 'Maghrib'], ['isha', 'ʿIshāʾ']]) if (pt[k]) row(label, fmtIn(new Date(pt[k]), pl.zone));
       if (q.bearing != null && q.km >= 1) row('Qibla', `${q.bearing.toFixed(1)}° from true north, ${Math.round(q.km).toLocaleString('en')} km`);
     }
-    html += `<dl>${rows.join('')}</dl>${dd?.data ? `<p class="lp-note">${esc(dd.warnings.join(' '))} Prayer times: ${esc(dd.data.prayer.method)}.</p>${noticeHtml(dd)}` : ''}<p class="lp-actions"><button type="button" class="link" id="exp-csv">Download CSV</button> <button type="button" class="link" id="exp-ics">Add to calendar (.ics)</button></p>`;
+    html += `<dl>${rows.join('')}</dl>${dd?.data ? `<p class="lp-note">${esc(dd.warnings.join(' '))} Prayer times: ${esc(dd.data.prayer.method)}.</p>${supportHtml(dd.data.support, 'day')}${noticeHtml(dd)}` : ''}<p class="lp-actions"><button type="button" class="link" id="exp-csv">Download CSV</button> <button type="button" class="link" id="exp-ics">Add to calendar (.ics)</button></p>`;
     html += '<p class="lp-note">Colour outlook: a rule of thumb from NOAA GFS low, middle and high cloud and humidity, not a forecast of colour. Golden hour: Sun between −4° and +6°. Blue hour: between −6° and −4°. Sunrise and sunset use the upper limb with standard refraction. Moonlight is estimated from the Moon\'s magnitude.</p>';
   } else {
     lightDay = null;
@@ -1220,6 +1221,7 @@ function horOfAt(body, t, obs) { const eq = A.Equator(body, t, obs, true, true),
 function download(name, type, text) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
 $('light-toggle').addEventListener('click', (e) => { const p = $('light-panel'); p.hidden = !p.hidden; e.currentTarget.setAttribute('aria-expanded', String(!p.hidden)); renderLight(); });
 $('light-close').addEventListener('click', () => { $('light-panel').hidden = true; $('light-toggle').setAttribute('aria-expanded', 'false'); });
+watchSupport($('info')); watchSupport($('light-body'));
 $('body').addEventListener('change', (e) => {
   S.obsBody = e.target.value; document.body.dataset.body = S.obsBody; S.bgKey = '';
   if (S.mode !== 'sky') setMode('sky'); renderLight(); S.dirty = true;

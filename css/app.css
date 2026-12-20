@@ -127,6 +127,19 @@ body[data-gate="on"] #view { pointer-events: none; }
 .mini canvas { display: block; width: 220px; height: 220px; margin: 0 auto; border-radius: 50%; }
 .mini figcaption { font-size: 11.5px; color: var(--muted); text-align: center; margin-top: 4px; }
 .notice { font-size: 11px; color: var(--muted); margin: 6px 0 0; }
+/* "How sure is this?": closed until the visitor opens it. */
+.sure { margin: 6px 0 0; font-size: 12px; }
+.sure summary { display: inline-block; cursor: pointer; color: var(--muted); text-decoration: underline dotted; text-underline-offset: 3px; list-style: none; }
+.sure summary::-webkit-details-marker { display: none; }
+.sure summary:hover, .sure[open] summary { color: var(--gold); }
+.sure-body { margin-top: 6px; padding: 8px 10px; border-radius: 8px; background: rgba(255, 255, 255, .04); border: 1px solid var(--line); }
+.sure-body p { margin: 0 0 6px; } .sure-sum { color: var(--text); }
+.card .sure-facts, .lp .sure-facts, .sure-facts { display: grid; gap: 4px; margin: 0 0 6px; }
+.card .sure-facts div, .lp .sure-facts div, .sure-facts div { display: block; }
+.card .sure-facts dd, .lp .sure-facts dd, .sure-facts dd { margin: 0 0 2px; text-align: left; }
+.sure-h { color: var(--muted); text-transform: uppercase; letter-spacing: .6px; font-size: 10.5px; margin: 8px 0 2px !important; }
+.sure ul { margin: 0; padding-left: 16px; } .sure li { margin: 0 0 3px; }
+.sure-warn li::marker { color: var(--gold); }
 .ts-box { position: fixed; z-index: 9; left: 50%; bottom: 96px; transform: translateX(-50%); }
 /* The copyright line, with the citation it asks for on hover, focus or tap. */
 .legal { position: fixed; z-index: 3; right: var(--r); bottom: calc(var(--b) + 26px); font-size: 11px; color: var(--muted); }
