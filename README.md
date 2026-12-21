@@ -39,8 +39,10 @@ python3 -m http.server                      # preview at http://localhost:8000/
 
 ## Licence
 
-Proprietary. Copyright (C) 2026 Abdul, Hashim. All rights reserved. See [LICENSE](LICENSE). Third-party code and data keep their own licences; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Proprietary. Copyright (c) 2026 Hashim Abdul. All rights reserved. See [LICENSE](LICENSE). Third-party code and data keep their own licences; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 The author asks that this site and its content not be used to train machine-learning or AI models. This is a request, not a licence term.
 
-Citation required: [© Falakun 2026. All rights reserved.](https://falakun.github.io/)
+## Cite as
+
+Abdul, Hashim. (2026). Falakun: An interactive world-and-beyond simulator [Computer software].
