@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
-// Falakun front page - Copyright (C) 2026 Abdul, Hashim. All rights reserved.
+// Falakun front page - Copyright (c) 2026 Hashim Abdul. All rights reserved.
 // Drawing helpers for Canvas 2D that work in light: soft round star sprites cached by colour and
 // brightness, tone-mapped glows, a limb-darkened Sun with its corona, shaded spheres with soft
 // terminators and atmospheric rims, Saturn's rings from the ring-plane geometry, and a bloom pass.

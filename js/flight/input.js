@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
-// Falakun front page - Copyright (C) 2026 Abdul, Hashim. All rights reserved.
+// Falakun front page - Copyright (c) 2026 Hashim Abdul. All rights reserved.
 // Flight controls on the same scheme as Rushdun's driving: its keys, its pad buttons, its dead zones and its
 // keyboard levels, mapped onto flight. Pure functions plus a small browser poller. No DOM needed to import.
 

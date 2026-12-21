@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
-// Falakun front page - Copyright (C) 2026 Abdul, Hashim. All rights reserved.
+// Falakun front page - Copyright (c) 2026 Hashim Abdul. All rights reserved.
 // The Earth's true shape: the WGS84 ellipsoid, the geoid and relief, as grids sampled per pixel.
 
 export const WGS84 = { a: 6378137, f: 1 / 298.257223563 };

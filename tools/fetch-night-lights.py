@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-Proprietary
-# Falakun front page - Copyright (C) 2026 Abdul, Hashim. All rights reserved.
+# Falakun front page - Copyright (c) 2026 Hashim Abdul. All rights reserved.
 """Fetches NASA's Black Marble 2016 global map of the Earth at night and writes a small greyscale grid for the page.
 
 Usage: python3 tools/fetch-night-lights.py data

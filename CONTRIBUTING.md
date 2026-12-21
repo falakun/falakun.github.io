@@ -1,13 +1,13 @@
 # Contributing to the Falakun front page
 
-The Falakun front page is published, but its code is proprietary (Copyright (C) 2026 Abdul, Hashim. All rights reserved). Only people the owner has invited may contribute. Contributions are made under the repository's licence; by opening a pull request you confirm the work is your own or the owner's and carries no third-party notice that conflicts with that licence.
+The Falakun front page is published, but its code is proprietary (Copyright (c) 2026 Hashim Abdul. All rights reserved). Only people the owner has invited may contribute. Contributions are made under the repository's licence; by opening a pull request you confirm the work is your own or the owner's and carries no third-party notice that conflicts with that licence.
 
 ## Ground rules
 
 - Every source file starts with the two-line header:
   ```
   // SPDX-License-Identifier: LicenseRef-Proprietary
-  // Falakun front page - Copyright (C) 2026 Abdul, Hashim. All rights reserved.
+  // Falakun front page - Copyright (c) 2026 Hashim Abdul. All rights reserved.
   ```
   Never copy a file whose history or notice names another author.
 - Third-party data and code keep their own licences and are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) with their required credit.

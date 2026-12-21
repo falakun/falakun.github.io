@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
-// Falakun front page - Copyright (C) 2026 Abdul, Hashim. All rights reserved.
+// Falakun front page - Copyright (c) 2026 Hashim Abdul. All rights reserved.
 // Flight physics: constants, the US Standard Atmosphere 1976, gravity (n-body with the Earth's J2, or
 // patched conics), the RK4 integrator, and the Sun and Moon on Astronomy Engine's ephemeris.
 // Frame: geocentric J2000 equatorial (EQJ), SI units. No DOM.

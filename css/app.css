@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: LicenseRef-Proprietary */
-/* Falakun front page - Copyright (C) 2026 Abdul, Hashim. All rights reserved. */
+/* Falakun front page - Copyright (c) 2026 Hashim Abdul. All rights reserved. */
 :root { --panel: rgba(10, 13, 30, .82); --line: rgba(120, 132, 190, .28); --text: #ecefff; --muted: #9aa3c7; --gold: #f2c46d; --green: #3ccf8e; --red: #ff5a4f;
   --t: max(12px, env(safe-area-inset-top)); --r: max(12px, env(safe-area-inset-right)); --b: max(12px, env(safe-area-inset-bottom)); --l: max(12px, env(safe-area-inset-left)); }
 * { box-sizing: border-box; }

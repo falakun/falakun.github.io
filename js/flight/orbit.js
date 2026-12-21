@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
-// Falakun front page - Copyright (C) 2026 Abdul, Hashim. All rights reserved.
+// Falakun front page - Copyright (c) 2026 Hashim Abdul. All rights reserved.
 // Orbits: osculating elements, conic points for drawing, a coarse n-body forecast for encounters, ideal
 // manoeuvre costs, and satellites from SGP4 (TEME) turned into the flight frame (EQJ). No DOM.
 import { EARTH, MOON, BODIES, dot, cross, norm, sub, add, scale, unit, gravity, rk4, coastStep, dominantBody } from './physics.js';

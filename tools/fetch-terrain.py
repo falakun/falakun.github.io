@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-Proprietary
-# Falakun front page - Copyright (C) 2026 Abdul, Hashim. All rights reserved.
+# Falakun front page - Copyright (c) 2026 Hashim Abdul. All rights reserved.
 """Fetches global elevation for the Moon (LRO LOLA) and Mars (MGS MOLA) from the NASA PDS Geosciences Node.
 
 Usage: python3 tools/fetch-terrain.py data/relief

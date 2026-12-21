@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
-// Falakun front page - Copyright (C) 2026 Abdul, Hashim. All rights reserved.
+// Falakun front page - Copyright (c) 2026 Hashim Abdul. All rights reserved.
 // The vehicle: a generic three-part rocket (Stage 1, Stage 2, Lander) with the rocket equation, thrust and
 // Isp against ambient pressure, staging, RCS, and a rate-commanded attitude with hold modes. No DOM.
 import { G0, dot, cross, unit, norm, sub, scale } from './physics.js';

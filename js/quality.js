@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
-// Falakun front page - Copyright (C) 2026 Abdul, Hashim. All rights reserved.
+// Falakun front page - Copyright (c) 2026 Hashim Abdul. All rights reserved.
 // Graphics quality: the tiers and what each turns on, the automatic tier from device hints, a
 // frame-time governor that steps the tier down when frames run slow and back up when there is
 // headroom, and the saved choice. Pure apart from deviceHints and the storage helpers, which read

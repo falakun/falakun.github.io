@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
-// Falakun front page - Copyright (C) 2026 Abdul, Hashim. All rights reserved.
+// Falakun front page - Copyright (c) 2026 Hashim Abdul. All rights reserved.
 // Flight mode: opened from the planetarium's Fly button, loaded on demand. Builds the overlay, runs the loop and
 // the missions, and hands the page back when closed.
 import { EARTH, MOON, cross, unit, scale, add, sub, norm, dot } from './physics.js';

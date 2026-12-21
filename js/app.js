@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
-// Falakun front page - Copyright (C) 2026 Abdul, Hashim. All rights reserved.
+// Falakun front page - Copyright (c) 2026 Hashim Abdul. All rights reserved.
 // One live view: space (from the Earth out to the Milky Way) and the sky from a place on Earth,
 // on a shared clock, with satellites, Earth care indicators and data packs.
 import * as A from '../vendor/astronomy.min.js';

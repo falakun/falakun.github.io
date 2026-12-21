@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
-// Falakun front page - Copyright (C) 2026 Abdul, Hashim. All rights reserved.
+// Falakun front page - Copyright (c) 2026 Hashim Abdul. All rights reserved.
 // The flight: the craft integrated in the EQJ frame against the World, launch and landing, time warp, the
 // navigation read-outs and the flight recorder. No DOM.
 import { EARTH, MOON, World, gravity, rk4, coastStep, atmosphere, local, contact, geodeticToFixed, dot, cross, norm, sub, add, scale, unit, ATMO_TOP } from './physics.js';

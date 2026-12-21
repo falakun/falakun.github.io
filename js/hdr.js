@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
-// Falakun front page - Copyright (C) 2026 Abdul, Hashim. All rights reserved.
+// Falakun front page - Copyright (c) 2026 Hashim Abdul. All rights reserved.
 // Light as numbers: a filmic tone curve for light that is added up beyond white, star colours
 // from the B-V colour index through the blackbody temperature, and star flux from magnitude.
 // Pure functions: no DOM.

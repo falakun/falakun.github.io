@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
-// Falakun front page - Copyright (C) 2026 Abdul, Hashim. All rights reserved.
+// Falakun front page - Copyright (c) 2026 Hashim Abdul. All rights reserved.
 // "How sure is this?": a quiet line under any text that comes from the data service. It opens a short panel with
 // the item's support record as the service sends it (grades and who gave them, source tiers and confidence,
 // readings, sources, warnings). Nothing is shown until the visitor opens it, and nothing is kept in this page.

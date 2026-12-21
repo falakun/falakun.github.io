@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
-// Falakun front page - Copyright (C) 2026 Abdul, Hashim. All rights reserved.
+// Falakun front page - Copyright (c) 2026 Hashim Abdul. All rights reserved.
 // Client for the Falakun data Worker. Nothing is fetched until the page is configured (data/api.json) and the visitor
 // passes Cloudflare Turnstile. The session lives in memory only; each request asks for one item.
 

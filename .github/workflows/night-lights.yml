@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-Proprietary
-# Falakun front page - Copyright (C) 2026 Abdul, Hashim. All rights reserved.
+# Falakun front page - Copyright (c) 2026 Hashim Abdul. All rights reserved.
 # Builds data/night-lights.png from NASA's Black Marble 2016 map of the Earth at night. The map does not change, so this runs on request or when the tool changes.
 name: Night lights
 on:

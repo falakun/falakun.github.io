@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
-// Falakun front page - Copyright (C) 2026 Abdul, Hashim. All rights reserved.
+// Falakun front page - Copyright (c) 2026 Hashim Abdul. All rights reserved.
 // Drawing: the chase view (sky, Earth and Moon traced per pixel at a reduced resolution, stars, the rocket and
 // its flame), the map view (bodies, the Moon's orbit, the predicted conic, Ap/Pe, the forecast and the target)
 // and the attitude indicator.

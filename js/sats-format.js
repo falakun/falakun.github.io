@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
-// Falakun front page - Copyright (C) 2026 Abdul, Hashim. All rights reserved.
+// Falakun front page - Copyright (c) 2026 Hashim Abdul. All rights reserved.
 // Compact row format for CelesTrak OMM JSON records, shared by the fetch tool and the page.
 
 /** CelesTrak asks that a group not be downloaded more than once every two hours. */

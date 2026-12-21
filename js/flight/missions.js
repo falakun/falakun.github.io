@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
-// Falakun front page - Copyright (C) 2026 Abdul, Hashim. All rights reserved.
+// Falakun front page - Copyright (c) 2026 Hashim Abdul. All rights reserved.
 // The game: five missions with briefs, objectives, success tests and scores; the session summary; and the
 // flight recorder with its CSV. No DOM.
 import { EARTH, MOON } from './physics.js';
@@ -157,7 +157,7 @@ export class Recorder {
   }
   csv(epochMs) {
     const q = (s) => `"${String(s).replace(/"/g, '""')}"`, n = (x, d) => (Number.isFinite(x) ? x.toFixed(d) : '');
-    const head = ['# Falakun flight recorder', '# Citation required: Falakun, https://falakun.github.io/', '# © 2026 Abdul, Hashim. All rights reserved.', `# Start (UTC): ${new Date(epochMs).toISOString()}`, '# Sources:', ...SOURCES.map((s) => `#   ${s}`),
+    const head = ['# Falakun flight recorder', '# Cite as: Abdul, Hashim. (2026). Falakun: An interactive world-and-beyond simulator [Computer software]. https://falakun.github.io/', '# Copyright (c) 2026 Hashim Abdul. All rights reserved.', `# Start (UTC): ${new Date(epochMs).toISOString()}`, '# Sources:', ...SOURCES.map((s) => `#   ${s}`),
       '# Frame: geocentric J2000 equatorial. Altitude over the WGS84 ellipsoid (Earth) or the 1,737.4 km sphere (Moon).',
       '# One row per simulated second; above 1,000x time warp, one row per (warp / 1,000) seconds.',
       'utc,met_s,body,altitude_m,orbital_speed_m_s,surface_speed_m_s,apoapsis_m,periapsis_m,throttle,mass_kg,events'];

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-Proprietary
-# Falakun front page - Copyright (C) 2026 Abdul, Hashim. All rights reserved.
+# Falakun front page - Copyright (c) 2026 Hashim Abdul. All rights reserved.
 """Fetches NOAA ETOPO1 elevation through NOAA CoastWatch ERDDAP and writes a 16-bit grid for the page.
 
 Usage: python3 tools/fetch-relief.py data/relief

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-Proprietary
-# Falakun front page - Copyright (C) 2026 Abdul, Hashim. All rights reserved.
+# Falakun front page - Copyright (c) 2026 Hashim Abdul. All rights reserved.
 """Fetches NOAA GFS 1-degree fields from NOMADS and writes 8-bit PNG grids for the page.
 
 Usage: python3 tools/fetch-gfs.py data/weather

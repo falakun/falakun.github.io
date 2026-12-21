@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
-// Falakun front page - Copyright (C) 2026 Abdul, Hashim. All rights reserved.
+// Falakun front page - Copyright (c) 2026 Hashim Abdul. All rights reserved.
 // The face-on Milky Way illustration: a density-wave model of a barred spiral, baked once into
 // an image with light added up in floating point, a soft glow, and a filmic tone curve.
 //

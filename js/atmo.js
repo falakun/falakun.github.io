@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
-// Falakun front page - Copyright (C) 2026 Abdul, Hashim. All rights reserved.
+// Falakun front page - Copyright (c) 2026 Hashim Abdul. All rights reserved.
 // Sky colour from single scattering of sunlight in an exponential atmosphere (Rayleigh and Mie),
 // with the Sun's true elevation. Earth uses published scattering coefficients; the other bodies
 // use simplified models chosen to match their observed sky colours, and are labelled as such.

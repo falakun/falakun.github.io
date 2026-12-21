@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-Proprietary
-# Falakun front page - Copyright (C) 2026 Abdul, Hashim. All rights reserved.
+# Falakun front page - Copyright (c) 2026 Hashim Abdul. All rights reserved.
 # Builds data/relief/earth.png from NOAA ETOPO1, and moon.png and mars.png from NASA LOLA and MOLA. The relief does not change, so this runs on request or when the tool changes.
 name: Relief
 on:

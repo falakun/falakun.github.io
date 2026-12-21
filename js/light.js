@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
-// Falakun front page - Copyright (C) 2026 Abdul, Hashim. All rights reserved.
+// Falakun front page - Copyright (c) 2026 Hashim Abdul. All rights reserved.
 // Light planner: twilight, blue and golden hour, Moon, eclipses and night-sky light for a place and day.
 import { sunEvents, sunAzAlt, localSolarTime, solarDay, reflectedLight, NOT_MODELLED, directionTo, localFrame, azAlt } from './bodies.js';
 
@@ -72,12 +72,12 @@ export function bodyDay(A, body, t, lat, lon) {
 export function toCsv(day, place) {
   const q = (s) => `"${String(s).replace(/"/g, '""')}"`;
   const rows = [...day.events.map((e) => [e.label, e.t, '']), ...day.bands.map((b) => [b.label, b.from, b.to])].sort((x, y) => x[1] - y[1]);
-  return ['# Citation required: Falakun, https://falakun.github.io/', '# © 2026 Abdul, Hashim. All rights reserved.', 'place,event,start_utc,end_utc', ...rows.map(([l, a, b]) => [q(place), q(l), a.toISOString(), b ? b.toISOString() : ''].join(','))].join('\r\n');
+  return ['# Cite as: Abdul, Hashim. (2026). Falakun: An interactive world-and-beyond simulator [Computer software]. https://falakun.github.io/', '# Copyright (c) 2026 Hashim Abdul. All rights reserved.', 'place,event,start_utc,end_utc', ...rows.map(([l, a, b]) => [q(place), q(l), a.toISOString(), b ? b.toISOString() : ''].join(','))].join('\r\n');
 }
 
 /** iCalendar text with one event per golden and blue hour. */
 export function toIcs(day, place) {
   const fmt = (d) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z'), now = fmt(new Date());
-  const ev = day.bands.map((b, i) => ['BEGIN:VEVENT', `UID:${fmt(b.from)}-${i}@falakun.github.io`, `DTSTAMP:${now}`, `DTSTART:${fmt(b.from)}`, `DTEND:${fmt(b.to)}`, `SUMMARY:${b.label} (${place.replace(/[,;\\]/g, ' ')})`, 'DESCRIPTION:Citation required: Falakun\\, https://falakun.github.io/', 'END:VEVENT'].join('\r\n'));
+  const ev = day.bands.map((b, i) => ['BEGIN:VEVENT', `UID:${fmt(b.from)}-${i}@falakun.github.io`, `DTSTAMP:${now}`, `DTSTART:${fmt(b.from)}`, `DTEND:${fmt(b.to)}`, `SUMMARY:${b.label} (${place.replace(/[,;\\]/g, ' ')})`, 'DESCRIPTION:Cite as: Abdul\\, Hashim. (2026). Falakun: An interactive world-and-beyond simulator [Computer software]. https://falakun.github.io/', 'END:VEVENT'].join('\r\n'));
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Falakun//Light planner//EN', ...ev, 'END:VCALENDAR'].join('\r\n');
 }
