@@ -9,7 +9,7 @@
   <meta name="description" content="The Milky Way, the Solar System, the Earth and its satellites, live.">
   <meta name="robots" content="noai, noimageai">
   <meta name="theme-color" content="#04060f">
-  <meta name="color-scheme" content="dark">
+  <meta name="color-scheme" content="dark light">
   <link rel="icon" href="assets/brand/mark.svg" type="image/svg+xml">
   <link rel="icon" href="assets/brand/favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="assets/brand/apple-touch-icon.png">
@@ -76,13 +76,17 @@
     </button>
     </div>
     <div class="panel" id="light-panel" hidden>
+      <div class="sheet-scroll">
       <div class="panel-head"><h2>Light planner</h2><button type="button" class="x" id="light-close" aria-label="Close light planner">×</button></div>
       <div id="light-body" class="lp"></div>
+      </div>
     </div>
     <div class="panel" id="layer-panel" hidden>
+      <div class="sheet-scroll">
       <div class="panel-head"><h2>Layers</h2><button type="button" class="x" id="layers-close" aria-label="Close layers">×</button></div>
       <div id="layers"></div>
       <p class="panel-foot"><span id="pack-state"></span> <button type="button" class="link" id="credits-btn">Sources and licence</button></p>
+      </div>
     </div>
   </div>
 
@@ -118,6 +122,7 @@
 
   <dialog id="credits">
     <button type="button" class="x" data-close aria-label="Close">×</button>
+    <div class="sheet-scroll">
     <h2>Sources and licence</h2>
     <ul>
       <li>Sun, Moon and planet positions: <a href="https://github.com/cosinekitty/astronomy">Astronomy Engine</a> (MIT licence).</li>
@@ -137,7 +142,9 @@
     <p>Copyright (c) 2026 Hashim Abdul. All rights reserved. This page and its code are proprietary, and no licence to reuse them is granted. Third-party data keeps its own licence.</p>
     <p>Cite as: Abdul, Hashim. (2026). Falakun: An interactive world-and-beyond simulator [Computer software]. <a href="https://falakun.github.io/">https://falakun.github.io/</a>. Please use this citation on any screenshot, recording or export shared from this page.</p>
     <p>The author asks that this site and its content not be used to train AI models.</p>
+    </div>
   </dialog>
   <script type="module" src="js/app.js"></script>
+  <script type="module" src="js/motion.js"></script>
 </body>
 </html>
