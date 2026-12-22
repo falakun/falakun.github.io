@@ -27,7 +27,10 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const AU_KM = 149597870.7, LY_AU = 63241.077, R_EARTH_AU = EARTH_KM / AU_KM, D2R = Math.PI / 180;
 const CARE = { green: '#3ccf8e', band: '#f2c46d', red: '#ff5a4f' };
-const SAT_GROUPS = { gps: '#f2c46d', glonass: '#ff7a6b', galileo: '#6fb6ff', beidou: '#b991ff', starlink: '#cfe3f2' };
+const SAT_GROUPS = { stations: '#f2f2f5', gps: '#f2c46d', glonass: '#ff7a6b', galileo: '#6fb6ff', beidou: '#b991ff', starlink: '#cfe3f2' };
+const SAT_GROUP_NAME = { stations: 'Stations and telescopes', starlink: 'Starlink' };
+/** Named spacecraft in the stations group: the name shown and a short label. */
+const CRAFT = { 25544: ['International Space Station', 'ISS'], 48274: ['Tiangong space station', 'Tiangong'], 20580: ['Hubble Space Telescope', 'Hubble'] };
 const PLACES = {
   makkah: ['Makkah', 21.4225, 39.8262, 'Asia/Riyadh'], madinah: ['Madinah', 24.4672, 39.6111, 'Asia/Riyadh'], detroit: ['Detroit', 42.3314, -83.0458, 'America/Detroit'],
   hyderabad: ['Hyderabad', 17.385, 78.4867, 'Asia/Kolkata'], doha: ['Doha', 25.2854, 51.531, 'Asia/Qatar'],
@@ -42,7 +45,7 @@ const S = {
   space: { yaw: 180.02, pitch: 29.81, logS: STOPS.galaxy }, // looking down on the galactic plane
   sky: { az: 180, alt: 30, fov: 100 },
   place: 'makkah', obs: null, obsBody: 'Earth', bodyLat: 0, bodyLon: 0,
-  layers: { milkyway: true, stars: true, near: true, planets: true, moon: true, gps: true, glonass: true, galileo: true, beidou: true, starlink: false, daylight: true, care: true, packStars: true, packRoutes: true, packEvents: true, 'clouds-total': true, precip: false, temp: false, wind: false, relief: false, geoid: false },
+  layers: { milkyway: true, stars: true, near: true, planets: true, moon: true, stations: true, gps: true, glonass: true, galileo: true, beidou: true, starlink: false, daylight: true, care: true, packStars: true, packRoutes: true, packEvents: true, 'clouds-total': true, precip: false, temp: false, wind: false, relief: false, geoid: false },
   sats: new Map(), satEpoch: 0, satT: 0, land: [], stars: null, near: null, impact: null, scenario: 'SSP2-4.5',
   packs: { byObject: new Map(), starNames: new Map(), routes: [], events: [] }, packProblems: [], packCount: 0,
   picks: [], selected: null, dirty: true,
@@ -718,7 +721,7 @@ function drawSatellites(v, E, R, side) {
   const M = F.fixedToEcl.rot;
   for (const sg of S.sats.values()) {
     if (!S.layers[sg.key]) continue;
-    const sl = sg.key === 'starlink', sz = sl ? 1.3 : 2.6;
+    const sl = sg.key === 'starlink', big = sg.key === 'stations', sz = sl ? 1.3 : big ? 3.6 : 2.6;
     const dot = dotSprite(SAT_GROUPS[sg.key]); ctx.globalAlpha = (sl ? 0.6 : 1) * (side < 0 ? 0.5 : 1);
     for (let i = 0; i < sg.recs.length; i++) {
       if (!sg.ok[i]) continue;
@@ -726,6 +729,7 @@ function drawSatellites(v, E, R, side) {
       if ((P[2] >= 0) !== (side > 0) || (side < 0 && hidden(P))) continue;
       const sx = E[0] + P[0] * R, sy = E[1] - P[1] * R; ctx.drawImage(dot, sx - sz / 2, sy - sz / 2, sz, sz);
       if (!sl) pick(sx, sy, 3, { kind: 'sat', g: sg, i });
+      if (big && side > 0) label(CRAFT[sg.recs[i].id]?.[1] || sg.recs[i].name, sx, sy, '#e8ecf8');
     }
   }
   ctx.globalAlpha = 1;
@@ -779,6 +783,7 @@ function drawSky() {
         const la = ecfToLookAngles(gd, { x: sg.pos[i * 3], y: sg.pos[i * 3 + 1], z: sg.pos[i * 3 + 2] }); if (la.elevation < 0) continue;
         const p = proj(...horVec(la.azimuth / D2R, la.elevation / D2R)); if (!p) continue;
         ctx.drawImage(dot, p[0] - 1.6, p[1] - 1.6, 3.2, 3.2); if (sg.key !== 'starlink') pick(p[0], p[1], 3, { kind: 'sat', g: sg, i });
+        if (sg.key === 'stations') label(CRAFT[sg.recs[i].id]?.[1] || sg.recs[i].name, p[0], p[1], '#e8ecf8');
       }
     }
   }
@@ -951,8 +956,9 @@ function renderInfo() {
     if (hip) live.push(['Catalogue', `HIP ${hip}`]);
     src = [SOURCES.hyg];
   } else if (o.kind === 'sat') {
-    const s = o.g.recs[o.i], p = o.g.pos; title = s.name; objId = `norad:${s.id}`;
+    const s = o.g.recs[o.i], p = o.g.pos; title = CRAFT[s.id]?.[0] || s.name; objId = `norad:${s.id}`;
     live = [['Group', o.g.name], ['Height', `${Math.round(Math.hypot(p[o.i * 3], p[o.i * 3 + 1], p[o.i * 3 + 2]) - EARTH_KM).toLocaleString('en')} km`], ['Orbit', `${(1440 / s.mm).toFixed(1)} minutes`], ['Orbital data', `${s.epoch.slice(0, 16).replace('T', ' ')} UTC`]];
+    if (CRAFT[s.id]) live.push(['Catalogue', `${s.name}, NORAD ${s.id}`]);
     src = [SOURCES.celestrak];
   } else if (o.kind === 'galactic-centre') { title = 'Galactic centre'; objId = 'galactic-centre'; fixed = GALACTIC_CENTRE.facts; src = [GALACTIC_CENTRE.source]; }
   else if (o.kind === 'event') { const r = o.record; title = r.title; live = [['When', `${r.when.approx ? 'about ' : ''}${r.when.year}${r.when.end ? `–${r.when.end}` : ''}`], ['Kind', r.kind]]; }
@@ -1024,7 +1030,7 @@ function packHtml({ record: r, type }) {
 // ---------- layers and credits ----------
 const LAYER_GROUPS = () => [
   ['Space', [['milkyway', 'Milky Way', '#aab4e6'], ['stars', 'Stars', '#e8ecf8', S.stars?.rows.length], ['near', 'Nearby stars in 3D', '#cfd8ff', S.near?.rows.length], ['planets', 'Sun and planets', '#ffd27a', 8], ['moon', 'Moon', '#d9dbe4']]],
-  ['Satellites', Object.entries(SAT_GROUPS).map(([k, c]) => [k, S.sats.get(k)?.name || (k === 'starlink' ? 'Starlink' : k.toUpperCase()), c, S.sats.get(k)?.recs.length])],
+  ['Satellites', Object.entries(SAT_GROUPS).map(([k, c]) => [k, S.sats.get(k)?.name || SAT_GROUP_NAME[k] || k.toUpperCase(), c, S.sats.get(k)?.recs.length ?? (k === 'stations' && S.satFetched ? 0 : undefined)])],
   ['Weather', WEATHER_LAYERS.map(([k, n, c]) => [k, n, c, null])],
   ['True shape', [['relief', 'Relief and sea floor', '#86704c', S.shape.relief ? null : 0], ['geoid', 'Geoid height', '#ec9670', S.shape.geoid ? null : 0]]],
   ['Earth care', [['care', 'Caretaking colour on Earth', '#3ccf8e']]],
@@ -1048,7 +1054,7 @@ function renderLayers() {
     head.addEventListener('click', () => { const o = list.hidden; list.hidden = !o; head.setAttribute('aria-expanded', String(o)); o ? openGroups.add(group) : openGroups.delete(group); });
     for (const [k, name, color, count] of items) {
       const id = `l-${k}`, row = document.createElement('label'); row.className = 'lr'; row.htmlFor = id;
-      const empty = (group === 'Data packs' || group === 'True shape') && count === 0 || (group === 'Data packs' && !count), why = group === 'True shape' ? 'Not loaded' : 'Not connected';
+      const empty = (group === 'Data packs' || group === 'True shape' || group === 'Satellites') && count === 0 || (group === 'Data packs' && !count), why = group === 'Data packs' ? 'Not connected' : 'Not loaded';
       row.innerHTML = `<input type="checkbox" role="switch" id="${id}"${S.layers[k] ? ' checked' : ''}${empty ? ' disabled' : ''}><i style="background:${color}"></i><span>${esc(name)}</span><b>${empty ? why : count != null ? Number(count).toLocaleString('en') : ''}</b>`;
       row.firstChild.addEventListener('change', (e) => { S.layers[k] = e.target.checked; S.satT = 0; if (k === 'starlink' && e.target.checked) loadStarlink(); if (k === 'packEvents') renderEvents(); S.dirty = true; });
       list.append(row);

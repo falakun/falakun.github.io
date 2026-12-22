@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { json2satrec, propagate, gstime, eciToEcf } from '../vendor/satellite.min.js';
 import { pack, unpack, MIN_AGE_MS } from '../js/sats-format.js';
+import { FILES } from '../tools/fetch-sats.js';
 import { EARTH_KM, lonLatToVec, viewOf, project, hidden, stamp } from '../js/globe.js';
 
 const fixture = JSON.parse(readFileSync(new URL('./fixtures/sats-nav.json', import.meta.url)));
@@ -52,6 +53,15 @@ test('stamp reads YYYY-MM-DD HH:MM and the zone name', () => {
 
 test('CelesTrak groups are fetched no more often than every two hours', () => {
   assert.equal(MIN_AGE_MS, 7200000);
+});
+
+test('the ISS, Tiangong and Hubble are fetched by catalogue number with the navigation groups, and the page names them', () => {
+  const [name, ids] = FILES['sats-nav.json'].stations;
+  assert.equal(name, 'Stations and telescopes'); assert.deepEqual(ids, [25544, 48274, 20580]);
+  for (const g of ['gps', 'glonass', 'galileo', 'beidou']) assert.equal(typeof FILES['sats-nav.json'][g][1], 'string', `${g} is a CelesTrak group`);
+  const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  for (const n of ids) assert.match(app, new RegExp(`${n}: \\['`), `app.js names ${n}`);
+  assert.match(app, /stations: '#/, 'stations is a layer with its own colour');
 });
 
 test('crawler files and the proprietary notice are in place', () => {

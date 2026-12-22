@@ -18,7 +18,7 @@
 - **Sky.** The sky from a place on Earth, with stars, planets and the Moon.
 - **Light planner.** Sunrise, sunset, golden hour, the Hijri date, prayer times and the qibla for a place, with CSV and calendar exports.
 - **Fly.** A rocket game with five missions, loaded only when it is opened.
-- **Data.** Satellite orbits and Earth care series refreshed by scheduled workflows; a star's classical names and the day's Hijri date, prayer times and qibla fetched one item at a time from the private Falakun data service.
+- **Data.** Satellite orbits (navigation, Starlink, and the ISS, Tiangong and Hubble) and Earth care series refreshed by scheduled workflows; a star's classical names and the day's Hijri date, prayer times and qibla fetched one item at a time from the private Falakun data service.
 
 ## Layout
 
