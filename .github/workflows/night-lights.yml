@@ -5,7 +5,7 @@ name: Night lights
 on:
   workflow_dispatch:
   push:
-    branches: [planetarium]
+    branches: [main]
     paths: [tools/fetch-night-lights.py, .github/workflows/night-lights.yml]
 permissions:
   contents: write

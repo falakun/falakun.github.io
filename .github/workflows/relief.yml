@@ -5,7 +5,7 @@ name: Relief
 on:
   workflow_dispatch:
   push:
-    branches: [planetarium]
+    branches: [main]
     paths: [tools/fetch-relief.py, tools/fetch-terrain.py, .github/workflows/relief.yml]
 permissions:
   contents: write

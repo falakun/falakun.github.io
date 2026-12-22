@@ -7,7 +7,7 @@ on:
     - cron: '35 */6 * * *'
   workflow_dispatch:
   push:
-    branches: [planetarium]
+    branches: [main]
     paths: [tools/fetch-gfs.py, .github/workflows/weather.yml]
 permissions:
   contents: write
