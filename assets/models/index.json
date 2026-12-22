@@ -1,0 +1,295 @@
+{
+  "format": "falakun-models",
+  "version": 1,
+  "budget": 307200,
+  "decoder": "meshopt",
+  "models": [
+    {
+      "id": "iss",
+      "file": "iss.glb",
+      "title": "International Space Station",
+      "kind": "station",
+      "bytes": 28356,
+      "sha256": "c0b120d704e4d33e502ccafbe0ae13e7e514d4020afe5404860f61d355296eb1",
+      "triangles": 6642,
+      "size": "about 109 m across the solar arrays",
+      "shading": "flat",
+      "author": "NASA",
+      "licence": "Public domain (NASA)",
+      "source": {
+        "name": "NASA 3D Resources",
+        "page": "https://github.com/nasa/NASA-3D-Resources",
+        "commit": "11ebb4ee043715aefbba6aeec8a61746fad67fa7",
+        "files": [
+          {
+            "path": "3D Models/International Space Station (ISS) (A)/International Space Station (ISS) (A).glb",
+            "download": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/11ebb4ee043715aefbba6aeec8a61746fad67fa7/3D%20Models/International%20Space%20Station%20(ISS)%20(A)/International%20Space%20Station%20(ISS)%20(A).glb",
+            "sha256": "70d0619a69312a45cbf740ba9a491fad854e10226dc5936c213fb1f93f063678"
+          }
+        ]
+      },
+      "usage": "NASA 3D Resources describes its models as \"free and without copyright\"; the repository metadata names the NASA Open Source Agreement 1.3. NASA's media guidelines apply: NASA insignia and logos may not be used, so none is kept, and nothing here implies NASA endorsement."
+    },
+    {
+      "id": "hubble",
+      "file": "hubble.glb",
+      "title": "Hubble Space Telescope",
+      "kind": "telescope",
+      "bytes": 107968,
+      "sha256": "f21dcef384e72b53cc6f787150dafc56906cced457c30f930c93844ca098f9cc",
+      "triangles": 7672,
+      "size": "13.2 m long",
+      "shading": "flat",
+      "author": "NASA",
+      "licence": "Public domain (NASA)",
+      "source": {
+        "name": "NASA 3D Resources",
+        "page": "https://github.com/nasa/NASA-3D-Resources",
+        "commit": "11ebb4ee043715aefbba6aeec8a61746fad67fa7",
+        "files": [
+          {
+            "path": "3D Models/Hubble Space Telescope (A)/Hubble Space Telescope (A).glb",
+            "download": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/11ebb4ee043715aefbba6aeec8a61746fad67fa7/3D%20Models/Hubble%20Space%20Telescope%20(A)/Hubble%20Space%20Telescope%20(A).glb",
+            "sha256": "e5ba4de15c7d359ac8fa1ab7e286aff42dec09c0fadae3db99252587f39fa384"
+          }
+        ]
+      },
+      "usage": "NASA 3D Resources describes its models as \"free and without copyright\"; the repository metadata names the NASA Open Source Agreement 1.3. NASA's media guidelines apply: NASA insignia and logos may not be used, so none is kept, and nothing here implies NASA endorsement."
+    },
+    {
+      "id": "jwst",
+      "file": "jwst.glb",
+      "title": "James Webb Space Telescope",
+      "kind": "telescope",
+      "bytes": 140968,
+      "sha256": "1116bdeb6b24b6c3ab66cc010005a1374c08c1ab329fc6e9e99042fc0c7943e3",
+      "triangles": 30002,
+      "size": "sunshield about 21 m by 14 m",
+      "shading": "flat",
+      "author": "NASA",
+      "licence": "Public domain (NASA)",
+      "source": {
+        "name": "NASA 3D Resources",
+        "page": "https://github.com/nasa/NASA-3D-Resources",
+        "commit": "11ebb4ee043715aefbba6aeec8a61746fad67fa7",
+        "files": [
+          {
+            "path": "3D Models/James Webb Space Telescope (B)/James Webb Space Telescope (B).glb",
+            "download": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/11ebb4ee043715aefbba6aeec8a61746fad67fa7/3D%20Models/James%20Webb%20Space%20Telescope%20(B)/James%20Webb%20Space%20Telescope%20(B).glb",
+            "sha256": "4958e61e5a564f2efcc32cd516b9d36ea0b9bc644f64dbcfe182ce8a422ae526"
+          }
+        ]
+      },
+      "usage": "NASA 3D Resources describes its models as \"free and without copyright\"; the repository metadata names the NASA Open Source Agreement 1.3. NASA's media guidelines apply: NASA insignia and logos may not be used, so none is kept, and nothing here implies NASA endorsement."
+    },
+    {
+      "id": "navsat",
+      "file": "navsat.glb",
+      "title": "Generic navigation satellite",
+      "kind": "satellite",
+      "bytes": 14492,
+      "sha256": "62906994e1563512a673546f0c837498cdc9b3f6349855426193b47cfaa00170",
+      "triangles": 2316,
+      "shading": "flat",
+      "illustrative": true,
+      "author": "NASA",
+      "licence": "Public domain (NASA)",
+      "source": {
+        "name": "NASA 3D Resources",
+        "page": "https://github.com/nasa/NASA-3D-Resources",
+        "commit": "11ebb4ee043715aefbba6aeec8a61746fad67fa7",
+        "files": [
+          {
+            "path": "3D Models/Satellite Kit/Satellite Kit body 2.glb",
+            "download": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/11ebb4ee043715aefbba6aeec8a61746fad67fa7/3D%20Models/Satellite%20Kit/Satellite%20Kit%20body%202.glb",
+            "sha256": "175936434483f7b4d83d47fb36f8a2f900bea68b5ec231aa9ca84967432475b7"
+          },
+          {
+            "path": "3D Models/Satellite Kit/Satellite Kit wings 2.glb",
+            "download": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/11ebb4ee043715aefbba6aeec8a61746fad67fa7/3D%20Models/Satellite%20Kit/Satellite%20Kit%20wings%202.glb",
+            "sha256": "b4b6d84ad0356a83dcbe640fda5a1c603c024e84591a65f650f662d3ef34bed1"
+          },
+          {
+            "path": "3D Models/Satellite Kit/Satellite Kit radio 1.glb",
+            "download": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/11ebb4ee043715aefbba6aeec8a61746fad67fa7/3D%20Models/Satellite%20Kit/Satellite%20Kit%20radio%201.glb",
+            "sha256": "9b09e045fa455de38338748d66d12bee6a5d604427f33144cc39e8ff212b73d9"
+          }
+        ]
+      },
+      "note": "Assembled from three parts of NASA's Satellite Kit (body 2, wings 2, radio 1). Shown for GPS, GLONASS, Galileo and BeiDou as a generic layout, not any one spacecraft.",
+      "usage": "NASA 3D Resources describes its models as \"free and without copyright\"; the repository metadata names the NASA Open Source Agreement 1.3. NASA's media guidelines apply: NASA insignia and logos may not be used, so none is kept, and nothing here implies NASA endorsement."
+    },
+    {
+      "id": "tdrs",
+      "file": "tdrs.glb",
+      "title": "Tracking and Data Relay Satellite",
+      "kind": "satellite",
+      "bytes": 21828,
+      "sha256": "568c5619acd0a49bfc8e8c118630fe70ccb8e3f57426bf3d640e53e4a0f19738",
+      "triangles": 2964,
+      "shading": "flat",
+      "author": "NASA",
+      "licence": "Public domain (NASA)",
+      "source": {
+        "name": "NASA 3D Resources",
+        "page": "https://github.com/nasa/NASA-3D-Resources",
+        "commit": "11ebb4ee043715aefbba6aeec8a61746fad67fa7",
+        "files": [
+          {
+            "path": "3D Models/Tracking and Data Relay Satellites (TDRS) (A)/Tracking and Data Relay Satellites (TDRS) (A).glb",
+            "download": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/11ebb4ee043715aefbba6aeec8a61746fad67fa7/3D%20Models/Tracking%20and%20Data%20Relay%20Satellites%20(TDRS)%20(A)/Tracking%20and%20Data%20Relay%20Satellites%20(TDRS)%20(A).glb",
+            "sha256": "036819499929c39143b3417393f9edbc33620991890f1450000adb8ed058bed2"
+          }
+        ]
+      },
+      "usage": "NASA 3D Resources describes its models as \"free and without copyright\"; the repository metadata names the NASA Open Source Agreement 1.3. NASA's media guidelines apply: NASA insignia and logos may not be used, so none is kept, and nothing here implies NASA endorsement."
+    },
+    {
+      "id": "flatsat",
+      "file": "flatsat.glb",
+      "title": "Flat-panel broadband satellite",
+      "kind": "satellite",
+      "bytes": 4536,
+      "sha256": "44d362e38fe67a2e67c668f92ab3d1933605999714148d3415c08cda55589c97",
+      "triangles": 156,
+      "shading": "flat",
+      "illustrative": true,
+      "author": "Falakun",
+      "licence": "Part of Falakun (see LICENSE)",
+      "source": {
+        "name": "Made in tools/models/build-models.js from boxes"
+      },
+      "note": "Drawn for Falakun from boxes: a flat chassis and one long solar array, the layout of the Starlink satellites. Not a model of any one spacecraft."
+    },
+    {
+      "id": "gemini",
+      "file": "gemini.glb",
+      "title": "Gemini spacecraft",
+      "kind": "capsule",
+      "bytes": 139728,
+      "sha256": "fc75e44e3992b6cd9e6642de46d25b0875c530422f72bb12b33aef2cc9afa416",
+      "triangles": 19639,
+      "size": "5.8 m long",
+      "shading": "flat",
+      "author": "NASA",
+      "licence": "Public domain (NASA)",
+      "source": {
+        "name": "NASA 3D Resources",
+        "page": "https://github.com/nasa/NASA-3D-Resources",
+        "commit": "11ebb4ee043715aefbba6aeec8a61746fad67fa7",
+        "files": [
+          {
+            "path": "3D Models/Gemini/Gemini.glb",
+            "download": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/11ebb4ee043715aefbba6aeec8a61746fad67fa7/3D%20Models/Gemini/Gemini.glb",
+            "sha256": "e580e90ac2eb13d029e262e9d638c32980d7f8a48a6830d272ce080576110758"
+          }
+        ]
+      },
+      "usage": "NASA 3D Resources describes its models as \"free and without copyright\"; the repository metadata names the NASA Open Source Agreement 1.3. NASA's media guidelines apply: NASA insignia and logos may not be used, so none is kept, and nothing here implies NASA endorsement."
+    },
+    {
+      "id": "saturn-v",
+      "file": "saturn-v.glb",
+      "title": "Saturn V",
+      "kind": "rocket",
+      "bytes": 89540,
+      "sha256": "e573f9ce4d7e8fe4dc852afcedbb34a0776deb2018d5f65117b831e0161ee888",
+      "triangles": 17508,
+      "size": "111 m tall",
+      "shading": "flat",
+      "author": "NASA",
+      "licence": "Public domain (NASA)",
+      "source": {
+        "name": "NASA 3D Resources",
+        "page": "https://github.com/nasa/NASA-3D-Resources",
+        "commit": "11ebb4ee043715aefbba6aeec8a61746fad67fa7",
+        "files": [
+          {
+            "path": "3D Models/Saturn V/Saturn V.glb",
+            "download": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/11ebb4ee043715aefbba6aeec8a61746fad67fa7/3D%20Models/Saturn%20V/Saturn%20V.glb",
+            "sha256": "6c44497bce54ee0b09d0edb8e33a6f484762a320dab1c54b383e434f5bba06b5"
+          }
+        ]
+      },
+      "usage": "NASA 3D Resources describes its models as \"free and without copyright\"; the repository metadata names the NASA Open Source Agreement 1.3. NASA's media guidelines apply: NASA insignia and logos may not be used, so none is kept, and nothing here implies NASA endorsement."
+    },
+    {
+      "id": "apollo-lm",
+      "file": "apollo-lm.glb",
+      "title": "Apollo Lunar Module",
+      "kind": "lander",
+      "bytes": 115908,
+      "sha256": "7f09615e46ceeca87f55b54e36ccc9e62ec3db435f47d9b4623287012a8e80e9",
+      "triangles": 24551,
+      "size": "about 7 m tall",
+      "shading": "flat",
+      "author": "NASA",
+      "licence": "Public domain (NASA)",
+      "source": {
+        "name": "NASA 3D Resources",
+        "page": "https://github.com/nasa/NASA-3D-Resources",
+        "commit": "11ebb4ee043715aefbba6aeec8a61746fad67fa7",
+        "files": [
+          {
+            "path": "3D Models/Apollo Lunar Module/Apollo Lunar Module.glb",
+            "download": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/11ebb4ee043715aefbba6aeec8a61746fad67fa7/3D%20Models/Apollo%20Lunar%20Module/Apollo%20Lunar%20Module.glb",
+            "sha256": "379101dfcee399267addf771709107c35e826b0b9e5233272f123e4c8a585c4e"
+          }
+        ]
+      },
+      "usage": "NASA 3D Resources describes its models as \"free and without copyright\"; the repository metadata names the NASA Open Source Agreement 1.3. NASA's media guidelines apply: NASA insignia and logos may not be used, so none is kept, and nothing here implies NASA endorsement."
+    },
+    {
+      "id": "opportunity",
+      "file": "opportunity.glb",
+      "title": "Opportunity rover",
+      "kind": "rover",
+      "bytes": 21892,
+      "sha256": "97c5cd1a380f97ec8d6eaf2f24089b3563bfa34b3e26c1520d9f669442a5ffa8",
+      "triangles": 3845,
+      "size": "1.6 m long",
+      "shading": "flat",
+      "author": "NASA",
+      "licence": "Public domain (NASA)",
+      "source": {
+        "name": "NASA 3D Resources",
+        "page": "https://github.com/nasa/NASA-3D-Resources",
+        "commit": "11ebb4ee043715aefbba6aeec8a61746fad67fa7",
+        "files": [
+          {
+            "path": "3D Models/Mars Exploration Rover - Opportunity (MER-B)/Mars Exploration Rover - Opportunity (MER-B).glb",
+            "download": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/11ebb4ee043715aefbba6aeec8a61746fad67fa7/3D%20Models/Mars%20Exploration%20Rover%20-%20Opportunity%20(MER-B)/Mars%20Exploration%20Rover%20-%20Opportunity%20(MER-B).glb",
+            "sha256": "95c852efb385b55bea3104a0fca2730cd2ef25353af4d38273d3f0bda5c68c31"
+          }
+        ]
+      },
+      "usage": "NASA 3D Resources describes its models as \"free and without copyright\"; the repository metadata names the NASA Open Source Agreement 1.3. NASA's media guidelines apply: NASA insignia and logos may not be used, so none is kept, and nothing here implies NASA endorsement."
+    },
+    {
+      "id": "astronaut",
+      "file": "astronaut.glb",
+      "title": "Astronaut in a spacesuit",
+      "kind": "astronaut",
+      "bytes": 42952,
+      "sha256": "00ef52c64584dca093f4d3056c266bbee257d9d843dd4b0f0aed98379184edc7",
+      "triangles": 6381,
+      "shading": "flat",
+      "author": "NASA",
+      "licence": "Public domain (NASA)",
+      "source": {
+        "name": "NASA 3D Resources",
+        "page": "https://github.com/nasa/NASA-3D-Resources",
+        "commit": "11ebb4ee043715aefbba6aeec8a61746fad67fa7",
+        "files": [
+          {
+            "path": "3D Models/Astronaut/Astronaut.glb",
+            "download": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/11ebb4ee043715aefbba6aeec8a61746fad67fa7/3D%20Models/Astronaut/Astronaut.glb",
+            "sha256": "d18c141410542b935113d1c25a9271d90c40d44015a64295b7b68a30f0ce2820"
+          }
+        ]
+      },
+      "note": "The NASA insignia and the EVA emblem on the suit were painted out of the texture.",
+      "usage": "NASA 3D Resources describes its models as \"free and without copyright\"; the repository metadata names the NASA Open Source Agreement 1.3. NASA's media guidelines apply: NASA insignia and logos may not be used, so none is kept, and nothing here implies NASA endorsement."
+    }
+  ]
+}
