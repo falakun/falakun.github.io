@@ -26,5 +26,4 @@ function enter(el, origin) {
 
 const watch = (el, attr, opening, origin) => new MutationObserver(() => { if (opening(el)) enter(el, origin); }).observe(el, { attributes: true, attributeFilter: [attr] });
 for (const id of ['light-panel', 'layer-panel']) { const el = document.getElementById(id); if (el) watch(el, 'hidden', (e) => !e.hidden, '100% 0'); }
-const credits = document.getElementById('credits');
-if (credits) watch(credits, 'open', (e) => e.open, '50% 0');
+for (const id of ['credits', 'models']) { const el = document.getElementById(id); if (el) watch(el, 'open', (e) => e.open, '50% 0'); }

@@ -34,6 +34,18 @@ async function loadAssets(assets) {
   };
   await Promise.allSettled([relief('earth', 'data/relief/earth.png'), relief('moon', 'data/relief/moon.png'), stars()]);
 }
+/**
+ * Saturn V in 3D beside the start text. js/model-view.js and three.js load the first time the sheet shows;
+ * without WebGL the caption stays and the stage is hidden. The view frees itself when the sheet changes.
+ */
+async function hangarModel(fig) {
+  if (!fig) return;
+  try {
+    const m = await import('../model-view.js'), e = await m.model('saturn-v');
+    if (!e || !fig.isConnected) return;
+    await m.mount(fig.firstElementChild, e, { spin: true, drag: true, label: '3D model of the Saturn V rocket. Drag to turn it.' }).ready;
+  } catch { fig.classList.add('no-gl'); }
+}
 function ensureCss() {
   if (document.getElementById('flight-css')) return Promise.resolve();
   return new Promise((ok) => { const l = document.createElement('link'); l.id = 'flight-css'; l.rel = 'stylesheet'; l.href = 'css/flight.css'; l.onload = ok; l.onerror = ok; document.head.appendChild(l); });
@@ -175,7 +187,8 @@ export async function open(opts) {
       + (i === 0 ? '<button type="button" class="primary" data-act="m" data-i="0" data-how="pad" data-focus>Launch</button>' : `<button type="button" data-act="m" data-i="${i}" data-how="quick">Quick start</button>${canGo ? `<button type="button" data-act="m" data-i="${i}" data-how="continue">From here</button>` : ''}`)
       + '</div></li>').join('');
     hud.open('start', `<h2>Fly</h2>
-      <p>Fly a three-part rocket from a real launch site, under the same Sun and Moon as the planetarium, on ${esc(new Date(opts.startMs).toUTCString().slice(5, 22))} UTC. Five missions, each scored for fuel, accuracy and time.</p>
+      <div class="fl-hangar"><p>Fly a three-part rocket from a real launch site, under the same Sun and Moon as the planetarium, on ${esc(new Date(opts.startMs).toUTCString().slice(5, 22))} UTC. Five missions, each scored for fuel, accuracy and time.</p>
+      <figure class="model"><div class="model-stage"></div><figcaption>For comparison: Saturn V, a real three-stage Moon rocket. The rocket you fly is a generic design of this page's own.</figcaption></figure></div>
       <div class="fl-form">
         <label>Launch site<select data-k="siteId">${sites.map((s) => opt(s.id, `${s.name} (${Math.abs(s.lat).toFixed(1)}°${s.lat >= 0 ? 'N' : 'S'}, ${Math.abs(s.lon).toFixed(1)}°${s.lon >= 0 ? 'E' : 'W'})`, s.id === st.siteId)).join('')}</select></label>
         <label>Heading<select data-k="heading">${HEADINGS.map((h) => opt(h.deg, `${h.name} (${h.deg}°)`, h.deg === st.heading)).join('')}</select></label>
@@ -184,6 +197,7 @@ export async function open(opts) {
       <ol class="fl-missions">${list}</ol>
       <div class="fl-row"><button type="button" data-act="sandbox">Free flight from the pad</button>${canGo ? '<button type="button" data-act="resume">Back to the flight</button>' : ''}<button type="button" data-act="summary">Session summary</button></div>
       <p class="fl-note">Best session total on this device: ${num(x.session.best)} points. Quick start puts you at the start of a mission (in orbit, or around the Moon) so later missions need no replay.</p>`);
+    hangarModel(root.querySelector('.fl-hangar .model'));
     for (const s of root.querySelectorAll('.fl-form select')) s.addEventListener('change', () => { st[s.dataset.k] = s.dataset.k === 'heading' ? +s.value : s.value; if (!started) { fl = newFlight(); fl.paused = true; } });
   }
   function openPause() {

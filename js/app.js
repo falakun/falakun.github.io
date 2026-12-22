@@ -29,8 +29,10 @@ const AU_KM = 149597870.7, LY_AU = 63241.077, R_EARTH_AU = EARTH_KM / AU_KM, D2R
 const CARE = { green: '#3ccf8e', band: '#f2c46d', red: '#ff5a4f' };
 const SAT_GROUPS = { stations: '#f2f2f5', gps: '#f2c46d', glonass: '#ff7a6b', galileo: '#6fb6ff', beidou: '#b991ff', starlink: '#cfe3f2' };
 const SAT_GROUP_NAME = { stations: 'Stations and telescopes', starlink: 'Starlink' };
-/** Named spacecraft in the stations group: the name shown and a short label. */
-const CRAFT = { 25544: ['International Space Station', 'ISS'], 48274: ['Tiangong space station', 'Tiangong'], 20580: ['Hubble Space Telescope', 'Hubble'] };
+/** Named spacecraft in the stations group: the name shown, a short label, and the 3D model in assets/models/. */
+const CRAFT = { 25544: ['International Space Station', 'ISS', 'iss'], 48274: ['Tiangong space station', 'Tiangong', null], 20580: ['Hubble Space Telescope', 'Hubble', 'hubble'] };
+/** A generic model for the other groups; each is marked as an illustration on the card. */
+const GROUP_MODEL = { gps: 'navsat', glonass: 'navsat', galileo: 'navsat', beidou: 'navsat', starlink: 'flatsat' };
 const PLACES = {
   makkah: ['Makkah', 21.4225, 39.8262, 'Asia/Riyadh'], madinah: ['Madinah', 24.4672, 39.6111, 'Asia/Riyadh'], detroit: ['Detroit', 42.3314, -83.0458, 'America/Detroit'],
   hyderabad: ['Hyderabad', 17.385, 78.4867, 'Asia/Kolkata'], doha: ['Doha', 25.2854, 51.531, 'Asia/Qatar'],
@@ -928,7 +930,7 @@ function select(obj) { S.selected = obj; renderInfo(); S.dirty = true; }
 
 function renderInfo() {
   const box = $('info'), o = S.selected;
-  if (!o) { box.hidden = true; return; }
+  if (!o) { placeModel(box, null); box.hidden = true; return; }
   let title = '', live = [], fixed = [], src = [], objId = null, extra = '';
   const t = A.MakeTime(new Date(clock.t));
   if (o.kind === 'body') {
@@ -965,11 +967,71 @@ function renderInfo() {
   const items = o.kind === 'event' ? [{ record: o.record, type: 'timeline' }] : S.packs.byObject.get(objId) || [];
   const tb = o.kind === 'body' && TERRAIN_SOURCE[o.name] ? o.name : null, tg = tb ? terrainOf(tb) : null;
   const mini = tg ? `<figure class="mini"><canvas width="440" height="440" aria-label="${esc(tb)} as seen from Earth now"></canvas><figcaption>As seen from Earth now, north up. Shaded relief from ${TERRAIN_SOURCE[tb]}.</figcaption></figure>` : '';
-  box.innerHTML = `<button type="button" class="x" aria-label="Close">×</button><h2>${esc(title)}</h2>${mini}<dl>${rows(live)}${rows(fixed)}</dl>${extra}${items.map(packHtml).join('')}<p class="src">${src.filter(Boolean).map(srcLink).join(' · ')}</p>`;
+  const mid = modelOf(o);
+  box.innerHTML = `<button type="button" class="x" aria-label="Close">×</button><h2>${esc(title)}</h2>${mini}${mid ? '<div class="model-slot"></div>' : ''}<dl>${rows(live)}${rows(fixed)}</dl>${extra}${items.map(packHtml).join('')}<p class="src">${src.filter(Boolean).map(srcLink).join(' · ')}</p>`;
   box.querySelector('.x').addEventListener('click', () => select(null));
   if (tg) drawBodyGlobe(box.querySelector('.mini canvas'), tb, tg, t);
+  placeModel(box, mid);
   box.hidden = false;
 }
+
+// ---------- spacecraft models (js/model-view.js, three.js and the models load when one is first shown) ----------
+let modelView = null;
+const view3d = () => (modelView ||= import('./model-view.js'));
+const modelOf = (o) => (o?.kind === 'sat' ? (CRAFT[o.g.recs[o.i].id] ? CRAFT[o.g.recs[o.i].id][2] : GROUP_MODEL[o.g.key]) || null : null);
+const modelCredit = (e) => (e.author === 'NASA' ? 'Model: NASA 3D Resources, public domain' : 'Drawn for Falakun');
+const modelCaption = (e) => `${e.illustrative ? 'Illustration, not this spacecraft' : esc(e.title)}${e.size ? `, ${esc(e.size)}` : ''}. ${modelCredit(e)}.`;
+const KIND = { station: 'Space station', telescope: 'Space telescope', satellite: 'Satellite', capsule: 'Crewed capsule', rocket: 'Rocket', lander: 'Lander', rover: 'Rover', astronaut: 'Astronaut' };
+const noGl = 'This browser has 3D drawing (WebGL) switched off, so the model is not shown.';
+/**
+ * A model view as a figure: a stage that the view draws into and a caption. The figure is kept across the
+ * card's once-a-second redraw, so the model keeps turning; it is freed when the card shows something else.
+ */
+function modelFigure(id, opts) {
+  const fig = document.createElement('figure'); fig.className = 'model'; fig.dataset.model = id;
+  fig.innerHTML = '<div class="model-stage"></div><figcaption>Loading the 3D model…</figcaption>';
+  const cap = fig.lastElementChild;
+  fig.ready = view3d().then(async (m) => {
+    const e = await m.model(id); if (!e) throw new Error(`no model ${id}`);
+    if (!fig.isConnected) return e; // replaced before three.js arrived
+    try { fig.view = m.mount(fig.firstElementChild, e, opts); } catch { fig.classList.add('no-gl'); cap.textContent = noGl; return e; }
+    await fig.view.ready; cap.innerHTML = opts.caption ? opts.caption(e) : modelCaption(e); return e;
+  }).catch((err) => { console.warn('[models]', err); fig.classList.add('no-gl'); cap.textContent = 'The 3D model could not be loaded.'; });
+  return fig;
+}
+const card3d = { id: null, fig: null };
+function placeModel(box, id) {
+  if (card3d.id !== id) {
+    card3d.fig?.view?.dispose(); card3d.fig?.remove(); card3d.fig = null; card3d.id = id;
+    if (id) {
+      card3d.fig = modelFigure(id, { spin: true, active: () => !S.flightOpen, caption: (e) => `${modelCaption(e)} <button type="button" class="link" data-models="${esc(e.id)}">All spacecraft models</button>` });
+      card3d.fig.addEventListener('click', (ev) => { const b = ev.target.closest('[data-models]'); if (b) openModels(b.dataset.models); });
+    }
+  }
+  const slot = box.querySelector('.model-slot');
+  if (slot && card3d.fig) slot.replaceWith(card3d.fig);
+}
+
+// The Spacecraft models sheet: every model in assets/models/, one shown at a time, turned by drag or arrow keys.
+const gallery = { fig: null, id: null };
+async function openModels(id) {
+  const dlg = $('models'), list = $('models-list');
+  if (!dlg.open) dlg.showModal();
+  let all = [];
+  try { all = (await (await view3d()).models()).models; } catch (err) { console.warn('[models]', err); list.innerHTML = '<li>The model list could not be loaded.</li>'; return; }
+  if (!list.childElementCount) {
+    list.innerHTML = all.map((e) => `<li><button type="button" data-id="${esc(e.id)}" aria-pressed="false"><b>${esc(e.title)}</b><span>${esc(KIND[e.kind] || e.kind)}${e.size ? ` · ${esc(e.size)}` : ''} · ${Number(e.triangles).toLocaleString('en')} triangles · ${Math.round(e.bytes / 1024)} KB</span></button></li>`).join('');
+  }
+  showModel(all.some((e) => e.id === id) ? id : all[0]?.id);
+}
+function showModel(id) {
+  if (!id || gallery.id === id) return;
+  gallery.fig?.view?.dispose(); gallery.fig?.remove(); gallery.id = id;
+  for (const b of $('models-list').querySelectorAll('button[data-id]')) b.setAttribute('aria-pressed', String(b.dataset.id === id));
+  gallery.fig = modelFigure(id, { spin: true, drag: true, caption: (e) => `<b>${esc(e.title)}</b>. ${e.note ? esc(e.note) : ''} ${modelCredit(e)}: ${e.source.page ? `<a href="${esc(e.source.page)}" target="_blank" rel="noopener">${esc(e.source.name)}</a>` : esc(e.source.name)}. Drag or use the arrow keys to turn it.` });
+  $('models-stage').replaceChildren(gallery.fig);
+}
+function closeModels() { gallery.fig?.view?.dispose(); gallery.fig?.remove(); gallery.fig = null; gallery.id = null; }
 
 // ---------- items from the Falakun data service ----------
 const remote = new Map();
@@ -1159,6 +1221,9 @@ $('scenario').addEventListener('change', (e) => { S.scenario = e.target.value; r
 $('layers-toggle').addEventListener('click', (e) => { const p = $('layer-panel'); p.hidden = !p.hidden; e.currentTarget.setAttribute('aria-expanded', String(!p.hidden)); });
 $('layers-close').addEventListener('click', () => { $('layer-panel').hidden = true; $('layers-toggle').setAttribute('aria-expanded', 'false'); });
 $('credits-btn').addEventListener('click', () => $('credits').showModal());
+$('models-btn').addEventListener('click', () => openModels());
+$('models').addEventListener('click', (e) => { if (e.target.closest('[data-close]') || e.target === e.currentTarget) $('models').close(); const b = e.target.closest('button[data-id]'); if (b) showModel(b.dataset.id); });
+$('models').addEventListener('close', closeModels);
 $('credits').addEventListener('click', (e) => { if (e.target.closest('[data-close]') || e.target === e.currentTarget) $('credits').close(); });
 
 // ---------- light planner ----------
@@ -1241,7 +1306,7 @@ $('fly-toggle').addEventListener('click', async (e) => {
     const m = await import('./flight/index.js');
     S.flightOpen = true;
     await m.open({ A, sat: { propagate, gstime }, sats: S.sats, loadStarlink, place: S.obsBody === 'Earth' ? placeInfo() : null, startMs: clock.t,
-      onClose: () => { S.flightOpen = false; S.dirty = true; btn.focus({ preventScroll: true }); } });
+      onClose: () => { S.flightOpen = false; S.dirty = true; card3d.fig?.view?.wake(); btn.focus({ preventScroll: true }); } });
   } catch (err) { S.flightOpen = false; console.error(err); } finally { btn.disabled = false; }
 });
 
