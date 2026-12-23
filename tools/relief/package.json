@@ -1,0 +1,13 @@
+{
+  "name": "falakun-relief",
+  "private": true,
+  "license": "SEE LICENSE IN ../../LICENSE",
+  "type": "module",
+  "description": "Builds data/relief/earth.png from NOAA NCEI ETOPO 2022. Node only; not part of the page.",
+  "scripts": {
+    "build": "node build-relief.js ../../data/relief"
+  },
+  "dependencies": {
+    "geotiff": "3.0.5"
+  }
+}

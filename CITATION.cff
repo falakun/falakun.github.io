@@ -1,7 +1,0 @@
-cff-version: 1.2.0
-message: "If you use Falakun, please cite it as below."
-type: software
-title: "Falakun: An interactive world-and-beyond simulator"
-authors:
-  - name: "Abdul, Hashim"
-date-released: 2026-12-21

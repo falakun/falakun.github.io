@@ -1,5 +1,0 @@
-{ "format": "ilm-pack", "version": 1, "type": "timeline", "id": "test.events", "title": "Test events", "licence": "Test fixture",
-  "records": [
-    { "id": "e1", "title": "Test measured event", "kind": "measured", "when": { "year": 1958 }, "note": "Test note", "source": { "title": "Test source", "citation": "Test citation for an event" } },
-    { "id": "e2", "title": "Test projection event", "kind": "projection", "when": { "year": 2050 }, "source": { "title": "Test source", "citation": "Test citation" } }
-  ] }

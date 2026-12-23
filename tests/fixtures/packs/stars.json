@@ -1,5 +1,0 @@
-{ "format": "ilm-pack", "version": 1, "type": "star-names", "id": "test.star-names", "title": "Test star names", "licence": "Test fixture",
-  "records": [
-    { "id": "sirius", "catalogue": { "hip": 32349 }, "name_ar": "TEST NAME A", "transliteration": "Test transliteration", "source": { "title": "Test source", "citation": "Test citation for a star name" } },
-    { "id": "canopus", "catalogue": { "hip": 30438 }, "name_ar": "TEST NAME B", "source": { "title": "Test source", "citation": "Test citation" } }
-  ] }

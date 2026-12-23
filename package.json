@@ -1,8 +1,9 @@
 {
-  "name": "falakun-front-page",
+  "name": "falakun-data",
   "private": true,
   "license": "SEE LICENSE IN LICENSE",
   "type": "module",
+  "description": "Falakun's open data jobs. Falakun itself is at https://rushdun.pages.dev/falakun/.",
   "scripts": {
     "test": "node --test tests/*.test.js",
     "fetch-sats": "node tools/fetch-sats.js data"

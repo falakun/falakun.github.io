@@ -1,168 +1,17 @@
 <!doctype html>
 <!-- SPDX-License-Identifier: LicenseRef-Proprietary -->
-<!-- Falakun front page - Copyright (c) 2026 Hashim Abdul. All rights reserved. See LICENSE. -->
+<!-- Falakun - Copyright (c) 2026 Hashim Abdul. All rights reserved. See LICENSE. -->
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <script src="js/forward.js"></script>
-  <link rel="canonical" href="https://falakun.pages.dev/">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Falakun</title>
-  <meta name="description" content="The Milky Way, the Solar System, the Earth and its satellites, live.">
-  <meta name="robots" content="noai, noimageai">
-  <meta name="theme-color" content="#04060f">
-  <meta name="color-scheme" content="dark light">
-  <link rel="icon" href="assets/brand/mark.svg" type="image/svg+xml">
-  <link rel="icon" href="assets/brand/favicon-32.png" sizes="32x32" type="image/png">
-  <link rel="apple-touch-icon" href="assets/brand/apple-touch-icon.png">
-  <meta property="og:title" content="Falakun">
-  <meta property="og:description" content="The Milky Way, the Solar System, the Earth and its satellites, live.">
-  <meta property="og:image" content="https://falakun.pages.dev/icons/social.png">
-  <meta name="twitter:card" content="summary_large_image">
-  <!-- Maps the bare "three" that the vendored glTF loader imports. Nothing loads from it until a 3D model is shown. -->
-  <script type="importmap">{ "imports": { "three": "./vendor/three/three.module.min.js" } }</script>
-  <link rel="modulepreload" href="js/app.js">
-  <link rel="stylesheet" href="css/app.css">
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<link rel="canonical" href="https://rushdun.pages.dev/falakun/">
+<title>Falakun has moved</title>
+<!-- Falakun moved to rushdun.pages.dev/falakun/. Every old link opens the same path, query and hash there. -->
+<script>location.replace('https://rushdun.pages.dev/falakun' + location.pathname + location.search + location.hash);</script>
+<meta http-equiv="refresh" content="0; url=https://rushdun.pages.dev/falakun/">
 </head>
-<body data-mode="space" data-gate="on">
-  <canvas id="view" role="img" aria-label="Live view of space and the sky. Drag to turn, scroll or pinch to zoom, tap an object for its facts."></canvas>
-  <canvas id="hud" aria-hidden="true"></canvas>
-
-  <div id="gate" class="gate">
-    <button type="button" id="enter" class="kun"><span class="ar" lang="ar" dir="rtl">كُن فَيَكُونُ</span><span>Kun fayakūn</span></button>
-  </div>
-
-  <div class="ui top-left">
-    <span class="brand"><img src="icons/mark.svg" alt="" width="22" height="22">Falakun</span>
-    <div class="seg" id="mode" role="group" aria-label="View">
-      <button type="button" data-m="space" aria-pressed="true">Space</button>
-      <button type="button" data-m="sky" aria-pressed="false">Sky</button>
-    </div>
-    <div class="seg scale" id="zoom" role="group" aria-label="Scale">
-      <button type="button" data-z="galaxy">Milky Way</button>
-      <button type="button" data-z="stars">Nearby stars</button>
-      <button type="button" data-z="planets">Solar System</button>
-      <button type="button" data-z="moon">Earth and Moon</button>
-      <button type="button" data-z="earth">Earth</button>
-    </div>
-    <div class="sky-opts">
-      <label class="pill"><span class="visually-hidden">Standing on</span>
-        <select id="body">
-          <option>Earth</option><option>Moon</option><option>Mercury</option><option>Venus</option><option>Mars</option>
-          <option value="Jupiter">Jupiter (cloud tops)</option><option value="Saturn">Saturn (cloud tops)</option><option value="Uranus">Uranus (cloud tops)</option><option value="Neptune">Neptune (cloud tops)</option>
-        </select>
-      </label>
-      <label class="pill earth-only"><span class="visually-hidden">Place</span>
-        <select id="place">
-          <option value="makkah">Makkah</option><option value="madinah">Madinah</option><option value="doha">Doha</option>
-          <option value="hyderabad">Hyderabad</option><option value="detroit">Detroit</option><option value="here">My location</option>
-        </select>
-      </label>
-      <label class="pill other-only">Lat <input id="blat" type="number" min="-90" max="90" step="1" value="0" inputmode="decimal"></label>
-      <label class="pill other-only">Lon <input id="blon" type="number" min="-180" max="180" step="1" value="0" inputmode="decimal"></label>
-      <label class="pill"><input type="checkbox" id="daylight" checked> Daylight</label>
-    </div>
-  </div>
-
-  <div class="ui top-right">
-    <div class="btn-row">
-    <button type="button" class="icon-btn" id="fly-toggle" title="Fly">
-      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 2.6c2.4 2.3 3.6 5.3 3.6 9V17H8.4v-5.4c0-3.7 1.2-6.7 3.6-9Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="12" cy="10" r="1.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8.4 13.4 5.8 17.6h2.6M15.6 13.4l2.6 4.2h-2.6M10.4 19.3 12 22l1.6-2.7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
-      <span class="visually-hidden">Fly</span>
-    </button>
-    <button type="button" class="icon-btn" id="light-toggle" aria-expanded="false" aria-controls="light-panel" title="Light planner">
-      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-      <span class="visually-hidden">Light planner</span>
-    </button>
-    <button type="button" class="icon-btn" id="layers-toggle" aria-expanded="false" aria-controls="layer-panel" title="Layers">
-      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 3 2 8l10 5 10-5-10-5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m2 12 10 5 10-5M2 16l10 5 10-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
-      <span class="visually-hidden">Layers</span>
-    </button>
-    </div>
-    <div class="panel" id="light-panel" hidden>
-      <div class="sheet-scroll">
-      <div class="panel-head"><h2>Light planner</h2><button type="button" class="x" id="light-close" aria-label="Close light planner">×</button></div>
-      <div id="light-body" class="lp"></div>
-      </div>
-    </div>
-    <div class="panel" id="layer-panel" hidden>
-      <div class="sheet-scroll">
-      <div class="panel-head"><h2>Layers</h2><button type="button" class="x" id="layers-close" aria-label="Close layers">×</button></div>
-      <div id="layers"></div>
-      <p class="panel-foot"><span id="pack-state"></span> <button type="button" class="link" id="models-btn">3D models</button> <button type="button" class="link" id="credits-btn">Sources and licence</button></p>
-      </div>
-    </div>
-  </div>
-
-  <aside class="ui card" id="info" hidden aria-live="polite"></aside>
-
-  <div class="ui timebar">
-    <div class="tb-row">
-      <button type="button" id="now">Now</button>
-      <button type="button" id="slower" aria-label="Slower">«</button>
-      <button type="button" id="play" aria-pressed="false">Pause</button>
-      <button type="button" id="faster" aria-label="Faster">»</button>
-      <span id="rate" class="rate"></span>
-    </div>
-    <div class="tl">
-      <label for="year" class="visually-hidden">Year</label>
-      <span class="tl-end">1850</span>
-      <div class="tl-track"><input type="range" id="year" min="1850" max="2100" step="1" value="2026"><div id="events"></div></div>
-      <span class="tl-end">2100</span>
-      <output id="year-out" for="year"></output><span id="year-kind" class="tl-kind"></span>
-    </div>
-  </div>
-
-  <div hidden>
-    <select id="scenario" aria-label="Projection scenario">
-      <option>SSP1-1.9</option><option>SSP1-2.6</option><option selected>SSP2-4.5</option><option>SSP3-7.0</option><option>SSP5-8.5</option>
-    </select>
-  </div>
-
-  <footer class="legal">
-    <button type="button" class="legal-line" aria-expanded="false" aria-controls="cite-tip">© Falakun 2026</button>
-    <span id="cite-tip" class="cite-tip">Citation required: <a href="https://falakun.pages.dev/">© Falakun 2026. All rights reserved.</a></span>
-  </footer>
-
-  <dialog id="credits">
-    <button type="button" class="x" data-close aria-label="Close">×</button>
-    <div class="sheet-scroll">
-    <h2>Sources and licence</h2>
-    <ul>
-      <li>Sun, Moon and planet positions: <a href="https://github.com/cosinekitty/astronomy">Astronomy Engine</a> (MIT licence).</li>
-      <li>Satellites: orbital elements from <a href="https://celestrak.org/">CelesTrak</a>, propagated with SGP4 by satellite.js (MIT licence).<span id="sat-credit"></span></li>
-      <li>Stars: <a href="https://www.cosmos.esa.int/web/hipparcos">Hipparcos catalogue</a> (ESA) via d3-celestial (BSD-3-Clause); nearby stars in 3D from the <a href="https://github.com/astronexus/HYG-Database">HYG Database v4.1</a> (CC BY-SA 4.0, file data/near-stars.json).</li>
-      <li>Milky Way: band from the IAU galactic coordinate frame; the face-on disk is an illustration drawn from a density-wave model of a barred spiral. Galactic centre distance: GRAVITY Collaboration (2019).</li>
-      <li>Star colours: B−V to temperature after Ballesteros (2012), then the colour of a blackbody at that temperature; bright light is rolled off with a curve fitted to the ACES film look (Narkowicz 2015). Saturn's ring sizes: NASA Saturn Fact Sheet.</li>
-      <li>Weather: <a href="https://www.nco.ncep.noaa.gov/pmb/products/gfs/">NOAA NCEP Global Forecast System (GFS)</a>, 1.0°, public domain.<span id="wx-credit"></span></li>
-      <li>Sky colours: single-scattering model with Earth coefficients from Bruneton and Neyret (2008); other bodies use simplified models, named in the Light planner. Rotation: IAU WGCCRE 2015 elements. Albedos, radii and scale heights: NASA fact sheets.</li>
-      <li>Earth: land outlines from <a href="https://www.naturalearthdata.com/">Natural Earth</a> (public domain).</li>
-      <li>City lights on the night side: <a href="https://earthobservatory.nasa.gov/features/NightLights">NASA Earth Observatory Black Marble 2016</a>, from Suomi NPP VIIRS (public domain), shown once the map has been fetched into the site.</li>
-      <li>Earth shape: WGS84 ellipsoid; geoid heights from the NGA <a href="https://earth-info.nga.mil/">EGM96</a> model, sampled with egm96-universal (MIT licence); relief and sea floor from <a href="https://www.ncei.noaa.gov/products/etopo-global-relief-model">NOAA ETOPO1</a> (public domain), via NOAA CoastWatch ERDDAP.</li>
-      <li>Moon and Mars relief: <a href="https://pds-geosciences.wustl.edu/missions/lro/lola.htm">NASA LRO LOLA</a> (LDEM_4) and <a href="https://pds-geosciences.wustl.edu/missions/mgs/megdr.html">NASA MGS MOLA</a> (MEGDR), public domain, from the NASA PDS Geosciences Node. Colours follow height, not true colour.</li>
-      <li>Aircraft positions: <a href="https://adsb.lol/">adsb.lol</a> contributors, <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>. Fetched by your browser straight from api.adsb.lol, with no cookies or referrer, only while the Aircraft layer is on, the Earth fills the view and this tab is open. Aircraft flagged as military, on the PIA or LADD privacy lists, without an ICAO address, or in the US military address block are left out.</li>
-      <li>Earthquakes: <a href="https://earthquake.usgs.gov/earthquakes/feed/">USGS</a> earthquake feed, magnitude 2.5 and above in the past day (public domain). Fetched by your browser straight from the USGS only while the Earthquakes layer is on and this tab is open.</li>
-      <li>Spacecraft and aircraft models: <a href="https://github.com/nasa/NASA-3D-Resources">NASA 3D Resources</a> (public domain; NASA insignia removed, and no NASA endorsement implied), made smaller for this page; the flat-panel satellite is drawn for Falakun. Drawn with <a href="https://threejs.org/">three.js</a> r187 and the meshoptimizer decoder (both MIT licence), loaded only when a model is shown. Sources and checksums: assets/models/index.json.</li>
-      <li>Earth care: <a href="https://data.giss.nasa.gov/gistemp/">NASA GISTEMP v4</a>, <a href="https://gml.noaa.gov/ccgg/trends/">NOAA GML</a>, <a href="https://doi.org/10.5904/wgms-fog-2026-02-10">WGMS</a>, <a href="https://www.star.nesdis.noaa.gov/socd/lsa/SeaLevelRise/">NOAA Laboratory for Satellite Altimetry</a>, packaged by <a href="https://github.com/datasets">github.com/datasets</a>; projections from <a href="https://www.ipcc.ch/report/ar6/wg1/chapter/summary-for-policymakers/">IPCC AR6 WGI</a>; scale from the <a href="https://unfccc.int/sites/default/files/english_paris_agreement.pdf">Paris Agreement</a>.</li>
-    </ul>
-    <p>Star names, the Hijri date, prayer times, qibla and other data from Itqān Studio: Copyright (c) 2026 Hashim Abdul. All rights reserved. Served for viewing on this page only, after a human check; not to be copied, scraped or used for AI training. Third-party texts keep their own licences, named with each item.</p>
-    <p>Copyright (c) 2026 Hashim Abdul. All rights reserved. This page and its code are proprietary, and no licence to reuse them is granted. Third-party data keeps its own licence.</p>
-    <p>Cite as: Abdul, Hashim. (2026). Falakun: An interactive world-and-beyond simulator [Computer software]. <a href="https://falakun.pages.dev/">https://falakun.pages.dev/</a>. Please use this citation on any screenshot, recording or export shared from this page.</p>
-    <p>The author asks that this site and its content not be used to train AI models.</p>
-    </div>
-  </dialog>
-  <dialog id="models" aria-labelledby="models-title">
-    <button type="button" class="x" data-close aria-label="Close">×</button>
-    <div class="sheet-scroll">
-    <h2 id="models-title">Spacecraft and aircraft models</h2>
-    <div class="gallery">
-      <div id="models-stage" class="gallery-stage"></div>
-      <ul id="models-list" class="gallery-list"></ul>
-    </div>
-    <p>Spacecraft and NASA's Global Hawk aircraft from NASA 3D Resources, which NASA offers free and without copyright, reduced and compressed for this page. NASA insignia were removed from them, as NASA's media guidelines ask; their use here implies no endorsement by NASA. Satellites marked as an illustration show a common layout, not that spacecraft. Shown with three.js, loaded only when a model is first opened.</p>
-    </div>
-  </dialog>
-  <script type="module" src="js/app.js"></script>
-  <script type="module" src="js/motion.js"></script>
+<body>
+<p>Falakun is now at <a href="https://rushdun.pages.dev/falakun/">https://rushdun.pages.dev/falakun/</a>.</p>
 </body>
 </html>
