@@ -981,7 +981,7 @@ const view3d = () => (modelView ||= import('./model-view.js'));
 const modelOf = (o) => (o?.kind === 'sat' ? (CRAFT[o.g.recs[o.i].id] ? CRAFT[o.g.recs[o.i].id][2] : GROUP_MODEL[o.g.key]) || null : null);
 const modelCredit = (e) => (e.author === 'NASA' ? 'Model: NASA 3D Resources, public domain' : 'Drawn for Falakun');
 const modelCaption = (e) => `${e.illustrative ? 'Illustration, not this spacecraft' : esc(e.title)}${e.size ? `, ${esc(e.size)}` : ''}. ${modelCredit(e)}.`;
-const KIND = { station: 'Space station', telescope: 'Space telescope', satellite: 'Satellite', capsule: 'Crewed capsule', rocket: 'Rocket', lander: 'Lander', rover: 'Rover', astronaut: 'Astronaut' };
+const KIND = { station: 'Space station', telescope: 'Space telescope', satellite: 'Satellite', capsule: 'Crewed capsule', rocket: 'Rocket', lander: 'Lander', rover: 'Rover', astronaut: 'Astronaut', aircraft: 'Aircraft' };
 const noGl = 'This browser has 3D drawing (WebGL) switched off, so the model is not shown.';
 /**
  * A model view as a figure: a stage that the view draws into and a caption. The figure is kept across the
@@ -1004,7 +1004,7 @@ function placeModel(box, id) {
   if (card3d.id !== id) {
     card3d.fig?.view?.dispose(); card3d.fig?.remove(); card3d.fig = null; card3d.id = id;
     if (id) {
-      card3d.fig = modelFigure(id, { spin: true, active: () => !S.flightOpen, caption: (e) => `${modelCaption(e)} <button type="button" class="link" data-models="${esc(e.id)}">All spacecraft models</button>` });
+      card3d.fig = modelFigure(id, { spin: true, active: () => !S.flightOpen, caption: (e) => `${modelCaption(e)} <button type="button" class="link" data-models="${esc(e.id)}">All 3D models</button>` });
       card3d.fig.addEventListener('click', (ev) => { const b = ev.target.closest('[data-models]'); if (b) openModels(b.dataset.models); });
     }
   }

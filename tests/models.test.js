@@ -81,3 +81,11 @@ test('the model build is Node only and its sources are checked by sha256', () =>
   for (const m of manifest.models) if (m.source.files) for (const f of m.source.files) assert.ok(src.includes(f.sha256), `${m.id}: source sha256 recorded in the build`);
   assert.ok(statSync(new URL('tools/models/package-lock.json', root)).size > 0);
 });
+
+test('the Global Hawk is in the model set as an aircraft, with its insignia painted out', () => {
+  const gh = manifest.models.find((m) => m.id === 'global-hawk');
+  assert.equal(gh.kind, 'aircraft'); assert.equal(gh.author, 'NASA'); assert.match(gh.note, /insignia/);
+  assert.equal(gh.source.files[0].path, '3D Models/Global Hawk/Global Hawk.glb');
+  assert.match(text('js/app.js'), /aircraft: 'Aircraft' \}/, 'the model sheet names the kind');
+  assert.match(text('THIRD_PARTY_NOTICES.md'), /`global-hawk\.glb`/);
+});

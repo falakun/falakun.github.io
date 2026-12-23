@@ -18,7 +18,7 @@
 - **Sky.** The sky from a place on Earth, with stars, planets and the Moon.
 - **Light planner.** Sunrise, sunset, golden hour, the Hijri date, prayer times and the qibla for a place, with CSV and calendar exports.
 - **Fly.** A rocket game with five missions, loaded only when it is opened.
-- **Spacecraft in 3D.** Eleven small models (the ISS, Hubble, Webb, navigation, relay and flat-panel satellites, Gemini, Saturn V, the Apollo Lunar Module, Opportunity and an astronaut), mostly from NASA 3D Resources. Selecting the ISS, Hubble or a navigation satellite shows its model turning in the info card; Spacecraft models, at the foot of the Layers panel, opens them all; Fly's start sheet shows Saturn V. three.js and the models load only when one is first shown.
+- **Spacecraft and aircraft in 3D.** Twelve small models (the ISS, Hubble, Webb, navigation, relay and flat-panel satellites, Gemini, Saturn V, the Apollo Lunar Module, Opportunity, an astronaut and NASA's Global Hawk aircraft), mostly from NASA 3D Resources. Selecting the ISS, Hubble or a navigation satellite shows its model turning in the info card; 3D models, at the foot of the Layers panel, opens them all; Fly's start sheet shows Saturn V. three.js and the models load only when one is first shown.
 - **Data.** Satellite orbits (navigation, Starlink, and the ISS, Tiangong and Hubble) and Earth care series refreshed by scheduled workflows; a star's classical names and the day's Hijri date, prayer times and qibla fetched one item at a time from the private Falakun data service.
 
 ## Layout
@@ -26,7 +26,7 @@
 The Falakun live view, served at https://falakun.pages.dev/ (the old address https://falakun.github.io/ forwards there): the Milky Way, nearby stars, the Solar System, the Earth and its satellites, and the sky from a place on Earth, on one clock.
 
 - `index.html`, `css/`, `js/`: the page. Positions are computed in the browser.
-- `js/model-view.js`, `vendor/three/`, `assets/models/`: the spacecraft models and their viewer, loaded on first use; `assets/models/index.json` lists each model's source, licence and sha256.
+- `js/model-view.js`, `vendor/three/`, `assets/models/`: the spacecraft and aircraft models and their viewer, loaded on first use; `assets/models/index.json` lists each model's source, licence and sha256.
 - `js/flight/`, `css/flight.css`: the flight game behind the Fly button, loaded only when it is pressed (keyboard, gamepad and touch controls; five missions).
 - `data/`: stars, land outlines, satellite orbital elements (refreshed every six hours by the Orbital data workflow) and Earth care series (refreshed monthly by the Earth care data workflow).
 - `packs/`: the data pack index the page reads. The format is in [docs/PACKS.md](docs/PACKS.md).

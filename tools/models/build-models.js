@@ -76,6 +76,10 @@ const MODELS = [
     note: 'The NASA insignia and the EVA emblem on the suit were painted out of the texture.',
     paint: [['astnt1_1', 894, 183, 947, 237], ['astnt1_1', 788, 386, 850, 432]],
     from: [nasa('Astronaut/Astronaut.glb', 'd18c141410542b935113d1c25a9271d90c40d44015a64295b7b68a30f0ce2820')], ratio: 1 },
+  { id: 'global-hawk', title: 'Global Hawk', kind: 'aircraft', size: '35.4 m wingspan',
+    note: 'One of the two unpiloted Global Hawks NASA flew from Armstrong Flight Research Center for high-altitude Earth science. The NASA insignia on the fuselage and tail were painted out of the texture.',
+    paint: [['uvreverse7', 267, 975, 325, 1038], ['uvreverse7', 277, 829, 331, 900], ['uvreverse7', 594, 1679, 648, 1750]],
+    from: [nasa('Global Hawk/Global Hawk.glb', '75b62cc2fa101fc517b8be4ebe79a7cc5206bcce38efbf104dde7414c810b667')], ratio: 0.5 },
 ];
 
 await MeshoptEncoder.ready; await MeshoptDecoder.ready; await MeshoptSimplifier.ready;
