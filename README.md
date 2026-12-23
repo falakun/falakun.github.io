@@ -18,23 +18,25 @@
 - **Sky.** The sky from a place on Earth, with stars, planets and the Moon.
 - **Light planner.** Sunrise, sunset, golden hour, the Hijri date, prayer times and the qibla for a place, with CSV and calendar exports.
 - **Fly.** A rocket game with five missions, loaded only when it is opened.
-- **Data.** Satellite orbits and Earth care series refreshed by scheduled workflows; a star's classical names and the day's Hijri date, prayer times and qibla fetched one item at a time from the private Falakun data service.
+- **Spacecraft in 3D.** Eleven small models (the ISS, Hubble, Webb, navigation, relay and flat-panel satellites, Gemini, Saturn V, the Apollo Lunar Module, Opportunity and an astronaut), mostly from NASA 3D Resources. Selecting the ISS, Hubble or a navigation satellite shows its model turning in the info card; Spacecraft models, at the foot of the Layers panel, opens them all; Fly's start sheet shows Saturn V. three.js and the models load only when one is first shown.
+- **Data.** Satellite orbits (navigation, Starlink, and the ISS, Tiangong and Hubble) and Earth care series refreshed by scheduled workflows; a star's classical names and the day's Hijri date, prayer times and qibla fetched one item at a time from the private Falakun data service.
 
 ## Layout
 
 The Falakun live view, served by GitHub Pages at https://falakun.github.io/: the Milky Way, nearby stars, the Solar System, the Earth and its satellites, and the sky from a place on Earth, on one clock.
 
 - `index.html`, `css/`, `js/`: the page. Positions are computed in the browser.
+- `js/model-view.js`, `vendor/three/`, `assets/models/`: the spacecraft models and their viewer, loaded on first use; `assets/models/index.json` lists each model's source, licence and sha256.
 - `js/flight/`, `css/flight.css`: the flight game behind the Fly button, loaded only when it is pressed (keyboard, gamepad and touch controls; five missions).
 - `data/`: stars, land outlines, satellite orbital elements (refreshed every six hours by the Orbital data workflow) and Earth care series (refreshed monthly by the Earth care data workflow).
 - `packs/`: the data pack index the page reads. The format is in [docs/PACKS.md](docs/PACKS.md).
-- `tools/`: data builders and `validate-pack.js`.
+- `tools/`: data builders and `validate-pack.js`; `tools/models/` builds `assets/models/` from NASA 3D Resources (Node, its own `package.json`).
 - Graphics: Canvas 2D with light added up and rolled off by a filmic curve (`js/hdr.js`), soft star sprites, a bloom pass and the baked Milky Way illustration (`js/sprites.js`, `js/galaxy.js`). Layers > Graphics offers Auto, High and Low; Auto starts from the device's hints and steps down when frames run slow (`js/quality.js`). City lights appear once the Night lights workflow has fetched `data/night-lights.png` from NASA.
 
 ```sh
 node --test tests/*.test.js                 # checks
 node tools/validate-pack.js packs/*.json    # check data packs
-python3 -m http.server                      # preview at http://localhost:8000/
+npx http-server -p 8000 -c-1               # preview at http://localhost:8000/
 ```
 
 ## Licence

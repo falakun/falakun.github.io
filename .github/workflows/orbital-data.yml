@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LicenseRef-Proprietary
 # Falakun front page - Copyright (c) 2026 Hashim Abdul. All rights reserved.
-# Refreshes navigation and Starlink orbital elements from CelesTrak every six hours.
+# Refreshes navigation, Starlink and station orbital elements from CelesTrak every six hours.
 name: Orbital data
 on:
   schedule:

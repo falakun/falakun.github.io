@@ -157,6 +157,29 @@ body[data-gate="on"] #view { pointer-events: none; }
 .mini canvas { display: block; width: 220px; height: 220px; margin: 0 auto; border-radius: 50%; }
 .mini figcaption { font-size: 11.5px; color: var(--muted); text-align: center; margin-top: 4px; }
 .notice { font-size: 11px; color: var(--muted); margin: 6px 0 0; }
+/* Spacecraft models: a 3D stage, drawn by js/model-view.js once a model is shown. The stage stays dark, like the live view. */
+.model { margin: 6px 0 10px; }
+.model-stage { position: relative; width: 100%; aspect-ratio: 4 / 3; border-radius: 10px; border: 1px solid var(--line); background: radial-gradient(ellipse at 50% 40%, var(--ink-2), var(--ink) 70%); overflow: hidden; color-scheme: dark; }
+.model-stage canvas { display: block; width: 100%; height: 100%; }
+.model-stage canvas:focus-visible { outline-offset: -3px; }
+.model figcaption { font-size: 11.5px; color: var(--muted); text-align: center; margin-top: 4px; }
+.model figcaption .link { font-size: 11.5px; min-height: 32px; }
+.card .model-stage { aspect-ratio: 16 / 10; }
+.model.no-gl .model-stage { display: none; }
+.gallery { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: clamp(16px, 3vw, 32px); align-items: start; margin: 0 0 20px; }
+.gallery-stage .model { margin: 0; }
+.gallery-stage .model figcaption { text-align: left; font-size: 13px; line-height: 1.5; margin-top: 10px; max-width: 78ch; }
+.gallery-stage .model figcaption b { font-weight: 600; color: var(--text); }
+dialog .gallery-list { margin: 0; }
+dialog .gallery-list li { padding: 0 0 0 4.5em; }
+dialog .gallery-list li::before { top: 13px; }
+.gallery-list button { display: grid; gap: 1px; width: 100%; min-height: 44px; padding: 10px 10px; border: 0; border-radius: 9px; background: transparent; text-align: left; cursor: pointer; }
+.gallery-list button span { color: var(--muted); font: 400 12px var(--mono); }
+.gallery-list button:hover { background: var(--tray); }
+.gallery-list button[aria-pressed="true"] { background: var(--tray); box-shadow: inset 0 -2px 0 var(--gold); }
+.gallery-list button[aria-pressed="true"] b { font-weight: 600; }
+.gallery-list b { font-weight: 400; }
+@media (max-width: 760px) { .gallery { grid-template-columns: 1fr; } }
 /* "How sure is this?": closed until the visitor opens it. */
 .sure { margin: 6px 0 0; font-size: 12px; }
 .sure summary { display: inline-block; cursor: pointer; color: var(--muted); text-decoration: underline dotted; text-underline-offset: 3px; list-style: none; }

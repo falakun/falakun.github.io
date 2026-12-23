@@ -54,6 +54,11 @@ body.flying .ui { visibility: hidden; }
 .fl-sheet-in button:not(.x) { min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--tray); cursor: pointer; font-weight: 400; }
 .fl-sheet-in button.primary { font-weight: 600; box-shadow: inset 0 -2px 0 var(--gold); }
 .fl-sheet-in button:hover { border-color: var(--gold); }
+.fl-hangar { display: grid; grid-template-columns: minmax(0, 1fr) 132px; gap: 16px; align-items: start; }
+.fl-hangar .model { margin: 0 0 10px; }
+.fl-hangar .model-stage { aspect-ratio: 1 / 2; }
+.fl-hangar figcaption { font-size: 11px; }
+@media (max-width: 600px) { .fl-hangar { grid-template-columns: minmax(0, 1fr) 96px; } }
 .fl-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .fl-col { display: grid; gap: 8px; }
 .fl-form { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 0 12px; }

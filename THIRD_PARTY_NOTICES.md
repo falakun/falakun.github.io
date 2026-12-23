@@ -11,9 +11,32 @@
 | NOAA ETOPO1 global relief, 0.25 degree | via NOAA CoastWatch ERDDAP (etopo180) | Public domain (NOAA) | `data/relief/earth.png`, built by `tools/fetch-relief.py` | NOAA National Centers for Environmental Information |
 | NASA LRO LOLA LDEM_4 and MGS MOLA MEGDR, 0.25 degree | NASA PDS Geosciences Node | Public domain (NASA) | `data/relief/moon.png`, `data/relief/mars.png`, built by `tools/fetch-terrain.py` | NASA LRO LOLA team; NASA MGS MOLA team |
 | NASA Black Marble 2016, Earth at night, greyscale 0.1 degree | NASA Earth Observatory image record 144897, from Suomi NPP VIIRS | Public domain (NASA) | `data/night-lights.png` and `data/night-lights.json`, built by `tools/fetch-night-lights.py` (not in the repository until the Night lights workflow has run) | NASA Earth Observatory; NASA Goddard Space Flight Center |
+| three.js | r187 (npm three 0.187.0): minified bundles of build/three.module.js and examples/jsm/loaders/GLTFLoader.js (with the BufferGeometryUtils functions it uses), as vendored in Rushdun | MIT | `vendor/three/three.module.min.js`, `vendor/three/addons/GLTFLoader.min.js`; licence text in `vendor/three.LICENSE.md`. Loaded only when a spacecraft model is first shown | Copyright © 2010-2026 three.js authors |
+| meshoptimizer decoder | 1.1, as shipped in three r187 examples/jsm/libs/meshopt_decoder.module.js | MIT | `vendor/three/addons/meshopt_decoder.min.js`; licence text in `vendor/meshoptimizer.LICENSE.md`. Loaded with three.js | Copyright (c) 2016-2026 Arseny Kapoulkine |
+| NASA 3D Resources spacecraft models | github.com/nasa/NASA-3D-Resources at commit 11ebb4ee043715aefbba6aeec8a61746fad67fa7, reduced and compressed by `tools/models/build-models.js` | Public domain (NASA); NASA describes them as "free and without copyright", and the repository metadata names the NASA Open Source Agreement 1.3 | `assets/models/*.glb` (all but `flatsat.glb`); each model's source file, download URL and sha256 in `assets/models/index.json`. NASA insignia and the EVA emblem were painted out of the astronaut's texture; no NASA logo is kept, and no NASA endorsement is implied | NASA |
 | CelesTrak GP orbital elements | refreshed every six hours | Published by CelesTrak for public use; fetched no more than once every two hours per group | `data/sats-*.json` | Orbital data: CelesTrak |
 | NASA GISTEMP v4 | via github.com/datasets/global-temp (CC BY 4.0 packaging) | US Government work | `data/impact.json` | NASA GISS |
 | NOAA GML Mauna Loa CO2 | via github.com/datasets/co2-ppm | US Government work | `data/impact.json` | NOAA Global Monitoring Laboratory |
 | WGMS Fluctuations of Glaciers | via github.com/datasets/glacier-mass-balance | Open access with citation | `data/impact.json` | WGMS (2026), doi:10.5904/wgms-fog-2026-02-10 |
 | NOAA satellite altimetry sea level | via github.com/datasets/sea-level-rise (ODC-PDDL packaging) | US Government work | `data/impact.json` | NOAA Laboratory for Satellite Altimetry |
 | IPCC AR6 WGI SPM Table SPM.1 | best estimates only | Cited facts | `data/impact.json` | IPCC (2021) |
+
+## Spacecraft models
+
+Built by `tools/models/build-models.js` (Node; `cd tools/models && npm ci && node build-models.js <NASA-3D-Resources checkout>`), which checks each source file's sha256 before building. Sizes and triangle counts are of the files in `assets/models/`.
+
+| Model | File | Source in NASA 3D Resources | Source sha256 | Triangles | Size |
+|---|---|---|---|---|---|
+| International Space Station | `iss.glb` | `International Space Station (ISS) (A)/International Space Station (ISS) (A).glb` | `70d0619a69312a45…` | 6,642 | 28 KB |
+| Hubble Space Telescope | `hubble.glb` | `Hubble Space Telescope (A)/Hubble Space Telescope (A).glb` | `e5ba4de15c7d359a…` | 7,672 | 105 KB |
+| James Webb Space Telescope | `jwst.glb` | `James Webb Space Telescope (B)/James Webb Space Telescope (B).glb` | `4958e61e5a564f2e…` | 30,002 | 138 KB |
+| Generic navigation satellite (illustration) | `navsat.glb` | `Satellite Kit/Satellite Kit body 2.glb`, `Satellite Kit/Satellite Kit wings 2.glb`, `Satellite Kit/Satellite Kit radio 1.glb` | `175936434483f7b4…`, `b4b6d84ad0356a83…`, `9b09e045fa455de3…` | 2,316 | 14 KB |
+| Tracking and Data Relay Satellite | `tdrs.glb` | `Tracking and Data Relay Satellites (TDRS) (A)/Tracking and Data Relay Satellites (TDRS) (A).glb` | `036819499929c391…` | 2,964 | 21 KB |
+| Flat-panel broadband satellite (illustration) | `flatsat.glb` | none: drawn for Falakun from boxes (part of Falakun, see LICENSE) |  | 156 | 4 KB |
+| Gemini spacecraft | `gemini.glb` | `Gemini/Gemini.glb` | `e580e90ac2eb13d0…` | 19,639 | 136 KB |
+| Saturn V | `saturn-v.glb` | `Saturn V/Saturn V.glb` | `6c44497bce54ee0b…` | 17,508 | 87 KB |
+| Apollo Lunar Module | `apollo-lm.glb` | `Apollo Lunar Module/Apollo Lunar Module.glb` | `379101dfcee39926…` | 24,551 | 113 KB |
+| Opportunity rover | `opportunity.glb` | `Mars Exploration Rover - Opportunity (MER-B)/Mars Exploration Rover - Opportunity (MER-B).glb` | `95c852efb385b55b…` | 3,845 | 21 KB |
+| Astronaut in a spacesuit | `astronaut.glb` | `Astronaut/Astronaut.glb` | `d18c141410542b93…` | 6,381 | 42 KB |
+
+Full sha256 sums of both the sources and the built files are in `assets/models/index.json`. Source files are fetched from `https://raw.githubusercontent.com/nasa/NASA-3D-Resources/<commit>/<path>`.
