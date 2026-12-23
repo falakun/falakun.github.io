@@ -1,0 +1,12 @@
+{
+  "type": "FeatureCollection",
+  "metadata": { "generated": 1766471400000, "url": "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_day.geojson", "title": "USGS Magnitude 2.5+ Earthquakes, Past Day", "status": 200, "api": "1.14.1", "count": 6 },
+  "features": [
+    { "type": "Feature", "properties": { "mag": 4.6, "place": "120 km SSW of Example, Indonesia", "time": 1766460000000, "updated": 1766461000000, "url": "https://earthquake.usgs.gov/earthquakes/eventpage/us7000abcd", "tsunami": 0, "magType": "mb", "type": "earthquake", "title": "M 4.6 - 120 km SSW of Example, Indonesia" }, "geometry": { "type": "Point", "coordinates": [123.45, -8.76, 35.2] }, "id": "us7000abcd" },
+    { "type": "Feature", "properties": { "mag": 6.8, "place": "off the east coast of Example, Japan", "time": 1766440000000, "url": "https://earthquake.usgs.gov/earthquakes/eventpage/us7000efgh", "tsunami": 1, "magType": "mww", "type": "earthquake" }, "geometry": { "type": "Point", "coordinates": [142.1, 38.3, 24.0] }, "id": "us7000efgh" },
+    { "type": "Feature", "properties": { "mag": 2.7, "place": "10 km NE of Example, CA", "time": 1766470000000, "url": "https://evil.example/phish", "tsunami": 0, "magType": "ml", "type": "earthquake" }, "geometry": { "type": "Point", "coordinates": [-117.5, 34.1, 8.4] }, "id": "ci40012345" },
+    { "type": "Feature", "properties": { "mag": 3.1, "place": "5 km S of Example Quarry, KY", "time": 1766465000000, "url": "https://earthquake.usgs.gov/earthquakes/eventpage/se60123456", "magType": "md", "type": "quarry blast" }, "geometry": { "type": "Point", "coordinates": [-84.5, 37.2, 0] }, "id": "se60123456" },
+    { "type": "Feature", "properties": { "mag": null, "place": "Somewhere", "time": 1766466000000, "type": "earthquake" }, "geometry": { "type": "Point", "coordinates": [10, 10, 10] }, "id": "xx1" },
+    { "type": "Feature", "properties": { "mag": 3.0, "place": "No position", "time": 1766466000000, "type": "earthquake" }, "geometry": null, "id": "xx2" }
+  ]
+}

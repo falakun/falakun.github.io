@@ -1,0 +1,23 @@
+{
+  "ac": [
+    { "hex": "710105", "type": "adsb_icao", "flight": "SVA1234 ", "r": "HZ-AK12", "t": "B77W", "alt_baro": 37000, "alt_geom": 37650, "gs": 482.3, "track": 291.6, "lat": 21.71, "lon": 39.52, "category": "A5", "seen_pos": 0.4, "seen": 0.2 },
+    { "hex": "06a1e2", "type": "adsb_icao", "flight": "QTR88   ", "r": "A7-BEF", "t": "B77W", "alt_baro": "ground", "gs": 12.1, "track": 90, "lat": 21.68, "lon": 39.15, "category": "A5", "seen_pos": 2.1 },
+    { "hex": "7101a9", "type": "adsb_icao", "flight": "NAS301  ", "t": "A320", "alt_baro": 8200, "gs": 250, "lat": 21.5, "lon": 39.2, "category": "A3" },
+    { "hex": "ae1234", "type": "adsb_icao", "flight": "RCH401  ", "t": "C17", "alt_baro": 30000, "gs": 420, "track": 10, "lat": 21.9, "lon": 39.8, "dbFlags": 1 },
+    { "hex": "a4b2c1", "type": "adsb_icao", "flight": "N123AB  ", "t": "C56X", "alt_baro": 41000, "gs": 410, "track": 200, "lat": 21.2, "lon": 39.9, "dbFlags": 8 },
+    { "hex": "a7c3d4", "type": "adsb_icao", "t": "GLF6", "alt_baro": 43000, "gs": 470, "track": 120, "lat": 21.3, "lon": 39.4, "dbFlags": 4 },
+    { "hex": "a1b2c3", "type": "adsb_icao", "flight": "BRAVO1  ", "t": "P28A", "alt_baro": 3500, "gs": 105, "track": 45, "lat": 21.4, "lon": 39.6, "dbFlags": 2 },
+    { "hex": "~2a1b3c", "type": "tisb_other", "alt_baro": 2500, "gs": 90, "track": 180, "lat": 21.45, "lon": 39.65 },
+    { "hex": "adf7c8", "type": "adsb_icao", "flight": "TEST1   ", "alt_baro": 25000, "gs": 300, "track": 0, "lat": 21.55, "lon": 39.55 },
+    { "hex": "aeffff", "type": "adsb_icao", "alt_baro": 25000, "gs": 300, "track": 0, "lat": 21.56, "lon": 39.56 },
+    { "hex": "afffff", "type": "adsb_icao", "alt_baro": 25000, "gs": 300, "track": 0, "lat": 21.57, "lon": 39.57 },
+    { "hex": "adf7c7", "type": "adsb_icao", "flight": "EDGE1   ", "alt_baro": 12000, "gs": 280, "track": 300, "lat": 21.58, "lon": 39.58 },
+    { "hex": "b00000", "type": "adsb_icao", "alt_baro": 15000, "gs": 290, "track": 310, "lat": 21.59, "lon": 39.59 },
+    { "hex": "710777", "type": "mode_s", "flight": "NOPOS   ", "alt_baro": 9000, "gs": 220 }
+  ],
+  "msg": "No error",
+  "now": 1766471400000,
+  "total": 14,
+  "ctime": 1766471400000,
+  "ptime": 3
+}

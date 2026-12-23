@@ -20,6 +20,7 @@ import { TIER_SETTINGS, PRESETS, PRESET_LABEL, tierFromHints, deviceHints, pixel
 import { bvBin, bvToLinear, saturate, toneByte } from './hdr.js';
 import { StarSprites, softGlow, glowSprite, hexLinear, drawSun, drawSphere, drawRings, Bloom } from './sprites.js';
 import { bakeGalaxy } from './galaxy.js';
+import { ADSB, USGS, LiveFeed, dayCounter, adsbUrl, parseAdsb, parseQuakes, ALT_BANDS, altBand, deadReckon, travel, distanceKm, altText, speedText, nmKm, quakeRadius, quakeColour, planeOutline, CATEGORY } from './live.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('view'), ctx = canvas.getContext('2d'), hud = $('hud'), hctx = hud.getContext('2d');
@@ -39,6 +40,10 @@ const PLACES = {
 };
 const SAT_DAYS = 14; // satellites are drawn only this close to their orbital data
 const STOPS = { earth: -3.5, moon: -2.25, planets: 1.55, stars: 6.1, galaxy: 9.45 };
+/** Closest zoom: the Earth about 8.5 times the shorter half of the view, so the 250 nm aircraft area fills much of it. */
+const MIN_LOGS = -5.3;
+/** Aircraft are fetched and drawn once the Earth fills the shorter side of the view (its radius on screen reaches half that side). */
+const AIR_LOGS = Math.log10(R_EARTH_AU);
 const TL_MIN = 1850, TL_MAX = 2100;
 
 const clock = new Clock();
@@ -47,7 +52,7 @@ const S = {
   space: { yaw: 180.02, pitch: 29.81, logS: STOPS.galaxy }, // looking down on the galactic plane
   sky: { az: 180, alt: 30, fov: 100 },
   place: 'makkah', obs: null, obsBody: 'Earth', bodyLat: 0, bodyLon: 0,
-  layers: { milkyway: true, stars: true, near: true, planets: true, moon: true, stations: true, gps: true, glonass: true, galileo: true, beidou: true, starlink: false, daylight: true, care: true, packStars: true, packRoutes: true, packEvents: true, 'clouds-total': true, precip: false, temp: false, wind: false, relief: false, geoid: false },
+  layers: { milkyway: true, stars: true, near: true, planets: true, moon: true, stations: true, gps: true, glonass: true, galileo: true, beidou: true, starlink: false, daylight: true, care: true, packStars: true, packRoutes: true, packEvents: true, 'clouds-total': true, precip: false, temp: false, wind: false, relief: false, geoid: false, aircraft: false, quakes: false },
   sats: new Map(), satEpoch: 0, satT: 0, land: [], stars: null, near: null, impact: null, scenario: 'SSP2-4.5',
   packs: { byObject: new Map(), starNames: new Map(), routes: [], events: [] }, packProblems: [], packCount: 0,
   picks: [], selected: null, dirty: true,
@@ -57,6 +62,21 @@ const S = {
   bg: document.createElement('canvas'), bgKey: '', shade: document.createElement('canvas'), shadeKey: '', glow: document.createElement('canvas'), glowKey: '', lights: null,
 };
 const P = [0, 0, 0], Q = [0, 0, 0];
+
+// ---------- live data (js/live.js): fetched by the browser straight from the source while a layer is on ----------
+const LIVE = {
+  air: new LiveFeed({ parse: parseAdsb, every: ADSB.everyMs, perDay: ADSB.perDay, counter: dayCounter('falakun.adsb-requests'), onData: () => { LIVE.airAt = Date.now(); liveArrived('aircraft'); } }),
+  quakes: new LiveFeed({ parse: parseQuakes, every: USGS.everyMs, minGap: 60_000, onData: () => liveArrived('quakes') }),
+  airAt: 0, airWant: null, airCentre: null, quakeOn: false,
+};
+function liveArrived(k) { S.dirty = true; const b = $(`lc-${k}`); if (b) b.textContent = liveNote(k); }
+/** The count or state shown beside a live layer in the Layers panel. */
+function liveNote(k) {
+  const f = k === 'aircraft' ? LIVE.air : LIVE.quakes;
+  if (f.state === 'limit') return 'Paused for today';
+  if (f.state === 'error' && !f.data) return 'Unavailable';
+  return f.data ? f.data.list.length.toLocaleString('en') : '';
+}
 
 // ---------- graphics quality ----------
 // The viewer picks Auto, High or Low. Auto starts from the device's hints and a governor follows
@@ -442,7 +462,8 @@ function drawEarthSystem(v, toScreen, k) {
     if (care) { ctx.strokeStyle = CARE[care]; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(E[0], E[1], 6, 0, Math.PI * 2); ctx.stroke(); }
     pick(E[0], E[1], 4, { kind: 'body', name: 'Earth' }); label('Earth', E[0], E[1]); return;
   }
-  drawSatellites(v, E, R, -1); drawGlobe(v, E, R, care); pick(E[0], E[1], R, { kind: 'body', name: 'Earth' }); drawSatellites(v, E, R, 1);
+  drawSatellites(v, E, R, -1); drawGlobe(v, E, R, care); pick(E[0], E[1], R, { kind: 'body', name: 'Earth' });
+  drawQuakes(v, E, R); drawAircraft(v, E, R); drawSatellites(v, E, R, 1);
 }
 
 let moonCache = null;
@@ -737,6 +758,89 @@ function drawSatellites(v, E, R, side) {
   ctx.globalAlpha = 1;
 }
 
+/** Earthquakes of the past day (USGS) on the globe's surface, sized by magnitude and coloured by age. */
+function drawQuakes(v, E, R) {
+  if (!S.layers.quakes) return;
+  LIVE.quakeOn = true;
+  const t = clock.t, now = Date.now();
+  if (Math.abs(t - now) > 864e5) { F.hints.push('Earthquakes show for the past day only; press Now to see them.'); return; }
+  const d = LIVE.quakes.data; if (!d || R < 12) return;
+  const M = F.fixedToEcl.rot, sel = S.selected?.kind === 'quake' ? S.selected.id : null;
+  ctx.lineWidth = 1;
+  for (const q of d.list) {
+    if (q.time > t || t - q.time > 864e5) continue;
+    const u = lonLatToVec(q.lon, q.lat); rot(M, u[0], u[1], u[2], Q); project(v, Q[0], Q[1], Q[2], P);
+    if (P[2] < 0) continue;
+    const sx = E[0] + P[0] * R, sy = E[1] - P[1] * R, r = quakeRadius(q.mag), col = quakeColour(q, t), key = q.id || String(q.time);
+    ctx.globalAlpha = smooth(0, 0.12, P[2]);
+    ctx.beginPath(); ctx.arc(sx, sy, r, 0, Math.PI * 2); ctx.fillStyle = `${col}66`; ctx.fill(); ctx.strokeStyle = col; ctx.stroke();
+    if (key === sel) { ctx.strokeStyle = '#e8ecf8'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(sx, sy, r + 4, 0, Math.PI * 2); ctx.stroke(); ctx.lineWidth = 1; }
+    if (q.mag >= 5 || key === sel) label(`M${q.mag.toFixed(1)}`, sx + r * 0.7, sy, col);
+    pick(sx, sy, r, { kind: 'quake', id: key });
+  }
+  ctx.globalAlpha = 1;
+}
+
+const planes = new Map();
+/** The airliner outline from js/live.js, filled in a band colour with a dark edge, cached per colour. */
+function planeSprite(colour) {
+  const key = `${colour},${DPR}`; let c = planes.get(key); if (c) return c;
+  const n = Math.round(34 * Math.max(1, DPR)); c = document.createElement('canvas'); c.width = c.height = n;
+  const g = c.getContext('2d'), k = n / 34; g.setTransform(k, 0, 0, k, k, k);
+  g.beginPath(); planeOutline().forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath();
+  g.lineJoin = 'round'; g.lineWidth = 2.6; g.strokeStyle = 'rgba(5,8,20,.85)'; g.stroke(); g.fillStyle = colour; g.fill();
+  planes.set(key, c); return c;
+}
+
+/** The area of the next aircraft request: kept until the view centre moves a third of the radius away. */
+function airRequest(lat, lon) {
+  const c = LIVE.airCentre, nm = ADSB.maxNm;
+  if (c && distanceKm(lat, lon, c.lat, c.lon) < nmKm(nm) / 3) return c.url;
+  LIVE.airCentre = { lat, lon, url: adsbUrl(lat, lon, nm) }; return LIVE.airCentre.url;
+}
+
+/**
+ * Live aircraft (adsb.lol) within 250 nm of the point under the view centre, once the Earth fills the view and
+ * the clock is live: an airliner outline turned to its track, at its altitude, coloured by altitude band.
+ */
+function drawAircraft(v, E, R) {
+  if (!S.layers.aircraft || S.mode !== 'space') return;
+  if (S.space.logS > AIR_LOGS) { F.hints.push('Aircraft show when you zoom in until the Earth fills the view.'); return; }
+  if (!clock.live) { F.hints.push('Aircraft show at the live time; press Now.'); return; }
+  const { w, h } = size(), M = F.fixedToEcl.rot, c = discLatLon(v, M, (w / 2 - E[0]) / R, (E[1] - h / 2) / R, [0, 0]);
+  LIVE.airWant = airRequest(c[0], c[1]);
+  if (LIVE.air.state === 'limit') F.hints.push('Aircraft are paused for today: the free adsb.lol limit for this browser is nearly used.');
+  // The area of the data on screen: a dashed circle 250 nm around the point it was asked for.
+  const m = LIVE.air.url?.match(/point\/(-?[\d.]+)\/(-?[\d.]+)\/(\d+)$/);
+  if (m) {
+    ctx.beginPath(); let on = false;
+    for (let b = 0; b <= 360; b += 4) {
+      const [la, lo] = travel(+m[1], +m[2], b, nmKm(+m[3])), u = lonLatToVec(lo, la); rot(M, u[0], u[1], u[2], Q); project(v, Q[0], Q[1], Q[2], P);
+      if (P[2] < 0) { on = false; continue; }
+      on ? ctx.lineTo(E[0] + P[0] * R, E[1] - P[1] * R) : ctx.moveTo(E[0] + P[0] * R, E[1] - P[1] * R); on = true;
+    }
+    ctx.strokeStyle = 'rgba(232,236,248,.28)'; ctx.lineWidth = 1; ctx.setLineDash([4, 5]); ctx.stroke(); ctx.setLineDash([]);
+  }
+  const d = LIVE.air.data; if (!d) return;
+  const dt = (Date.now() - LIVE.airAt) / 1000, sel = S.selected?.kind === 'aircraft' ? S.selected.hex : null, few = d.list.length <= 40, T = [0, 0, 0];
+  for (const a of d.list) {
+    const [la, lo] = deadReckon(a, dt), r = 1 + (a.alt > 0 ? (a.alt * 0.3048) / 1000 / EARTH_KM : 0);
+    const u = lonLatToVec(lo, la); rot(M, u[0] * r, u[1] * r, u[2] * r, Q); project(v, Q[0], Q[1], Q[2], P);
+    if (P[2] < 0) continue;
+    const sx = E[0] + P[0] * R, sy = E[1] - P[1] * R; if (sx < -20 || sy < -20 || sx > w + 20 || sy > h + 20) continue;
+    const col = ALT_BANDS[altBand(a)][1];
+    if (a.track == null) { const s = a.ground ? 4 : 5; ctx.drawImage(dotSprite(col), sx - s / 2, sy - s / 2, s, s); }
+    else {
+      const [la2, lo2] = travel(la, lo, a.track, 5), u2 = lonLatToVec(lo2, la2); rot(M, u2[0] * r, u2[1] * r, u2[2] * r, Q); project(v, Q[0], Q[1], Q[2], T);
+      const s = a.ground ? 10 : 16;
+      ctx.save(); ctx.translate(sx, sy); ctx.rotate(Math.atan2(-(T[1] - P[1]), T[0] - P[0]) + Math.PI / 2); ctx.drawImage(planeSprite(col), -s / 2, -s / 2, s, s); ctx.restore();
+    }
+    if (a.hex === sel) { ctx.strokeStyle = '#e8ecf8'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(sx, sy, 12, 0, Math.PI * 2); ctx.stroke(); }
+    if (few || a.hex === sel) label(a.flight || a.reg || a.hex.toUpperCase(), sx, sy, '#e8ecf8');
+    pick(sx, sy, 8, { kind: 'aircraft', hex: a.hex });
+  }
+}
+
 // ---------- sky view ----------
 const horVec = (az, alt) => { const a = az * D2R, b = alt * D2R; return [Math.cos(b) * Math.cos(a), -Math.cos(b) * Math.sin(a), Math.sin(b)]; };
 function skyBasis() {
@@ -962,6 +1066,25 @@ function renderInfo() {
     live = [['Group', o.g.name], ['Height', `${Math.round(Math.hypot(p[o.i * 3], p[o.i * 3 + 1], p[o.i * 3 + 2]) - EARTH_KM).toLocaleString('en')} km`], ['Orbit', `${(1440 / s.mm).toFixed(1)} minutes`], ['Orbital data', `${s.epoch.slice(0, 16).replace('T', ' ')} UTC`]];
     if (CRAFT[s.id]) live.push(['Catalogue', `${s.name}, NORAD ${s.id}`]);
     src = [SOURCES.celestrak];
+  } else if (o.kind === 'aircraft') {
+    const ac = LIVE.air.data?.list.find((x) => x.hex === o.hex);
+    title = ac ? ac.flight || ac.reg || o.hex.toUpperCase() : o.hex.toUpperCase();
+    live = ac ? [
+      ...(ac.flight ? [['Callsign', ac.flight]] : []), ...(ac.reg ? [['Registration', ac.reg]] : []), ...(ac.type ? [['Type', ac.type]] : []),
+      ...(CATEGORY[ac.category] ? [['Category', CATEGORY[ac.category]]] : []), ['Altitude', altText(ac)], ['Ground speed', speedText(ac)],
+      ...(ac.track != null ? [['Track', `${Math.round(ac.track)}°`]] : []), ['ICAO address', ac.hex.toUpperCase()],
+      ['Last position', `${Math.round((Date.now() - LIVE.airAt) / 1000 + ac.seen)} s ago`],
+    ] : [['Status', 'Not in the latest aircraft data']];
+    src = [SOURCES.adsblol];
+  } else if (o.kind === 'quake') {
+    const q = LIVE.quakes.data?.list.find((x) => (x.id || String(x.time)) === o.id), ago = q ? (Date.now() - q.time) / 60000 : 0;
+    title = q ? `Magnitude ${q.mag.toFixed(1)} earthquake` : 'Earthquake';
+    live = q ? [
+      ['Place', q.place || 'Not given'], ['Magnitude', `${q.mag.toFixed(1)}${q.magType ? ` (${q.magType})` : ''}`], ['Depth', q.depth != null ? `${q.depth.toFixed(1)} km` : 'Not given'],
+      ['Time', `${stamp(new Date(q.time), tz)}, ${ago < 90 ? `${Math.max(0, Math.round(ago))} minutes` : `${Math.round(ago / 60)} hours`} ago`],
+      ...(q.tsunami ? [['Tsunami flag', 'Set by the USGS for a large event at sea; it does not mean that a tsunami happened']] : []),
+    ] : [['Status', 'Not in the latest earthquake data']];
+    src = [q?.url ? { title: 'USGS event page', url: q.url } : null, SOURCES.usgs];
   } else if (o.kind === 'galactic-centre') { title = 'Galactic centre'; objId = 'galactic-centre'; fixed = GALACTIC_CENTRE.facts; src = [GALACTIC_CENTRE.source]; }
   else if (o.kind === 'event') { const r = o.record; title = r.title; live = [['When', `${r.when.approx ? 'about ' : ''}${r.when.year}${r.when.end ? `–${r.when.end}` : ''}`], ['Kind', r.kind]]; }
   const items = o.kind === 'event' ? [{ record: o.record, type: 'timeline' }] : S.packs.byObject.get(objId) || [];
@@ -978,7 +1101,10 @@ function renderInfo() {
 // ---------- spacecraft models (js/model-view.js, three.js and the models load when one is first shown) ----------
 let modelView = null;
 const view3d = () => (modelView ||= import('./model-view.js'));
-const modelOf = (o) => (o?.kind === 'sat' ? (CRAFT[o.g.recs[o.i].id] ? CRAFT[o.g.recs[o.i].id][2] : GROUP_MODEL[o.g.key]) || null : null);
+/** Aircraft types (ICAO designators) with a model in assets/models/. */
+const AIRCRAFT_MODEL = { GLHK: 'global-hawk' };
+const modelOf = (o) => (o?.kind === 'sat' ? (CRAFT[o.g.recs[o.i].id] ? CRAFT[o.g.recs[o.i].id][2] : GROUP_MODEL[o.g.key]) || null
+  : o?.kind === 'aircraft' ? AIRCRAFT_MODEL[LIVE.air.data?.list.find((x) => x.hex === o.hex)?.type] || null : null);
 const modelCredit = (e) => (e.author === 'NASA' ? 'Model: NASA 3D Resources, public domain' : 'Drawn for Falakun');
 const modelCaption = (e) => `${e.illustrative ? 'Illustration, not this spacecraft' : esc(e.title)}${e.size ? `, ${esc(e.size)}` : ''}. ${modelCredit(e)}.`;
 const KIND = { station: 'Space station', telescope: 'Space telescope', satellite: 'Satellite', capsule: 'Crewed capsule', rocket: 'Rocket', lander: 'Lander', rover: 'Rover', astronaut: 'Astronaut', aircraft: 'Aircraft' };
@@ -1094,6 +1220,7 @@ const LAYER_GROUPS = () => [
   ['Space', [['milkyway', 'Milky Way', '#aab4e6'], ['stars', 'Stars', '#e8ecf8', S.stars?.rows.length], ['near', 'Nearby stars in 3D', '#cfd8ff', S.near?.rows.length], ['planets', 'Sun and planets', '#ffd27a', 8], ['moon', 'Moon', '#d9dbe4']]],
   ['Satellites', Object.entries(SAT_GROUPS).map(([k, c]) => [k, S.sats.get(k)?.name || SAT_GROUP_NAME[k] || k.toUpperCase(), c, S.sats.get(k)?.recs.length ?? (k === 'stations' && S.satFetched ? 0 : undefined)])],
   ['Weather', WEATHER_LAYERS.map(([k, n, c]) => [k, n, c, null])],
+  ['Live data', [['aircraft', 'Aircraft (live)', ALT_BANDS[4][1], liveNote('aircraft')], ['quakes', 'Earthquakes, past day', '#ff9a5a', liveNote('quakes')]]],
   ['True shape', [['relief', 'Relief and sea floor', '#86704c', S.shape.relief ? null : 0], ['geoid', 'Geoid height', '#ec9670', S.shape.geoid ? null : 0]]],
   ['Earth care', [['care', 'Caretaking colour on Earth', '#3ccf8e']]],
   ['Data packs', [['packStars', 'Star names', '#f2c46d', S.packs.starNames.size], ['packRoutes', 'Navigation routes', '#f2c46d', S.packs.routes.length], ['packEvents', 'Timeline events', '#f2c46d', S.packs.events.length]]],
@@ -1117,8 +1244,13 @@ function renderLayers() {
     for (const [k, name, color, count] of items) {
       const id = `l-${k}`, row = document.createElement('label'); row.className = 'lr'; row.htmlFor = id;
       const empty = (group === 'Data packs' || group === 'True shape' || group === 'Satellites') && count === 0 || (group === 'Data packs' && !count), why = group === 'Data packs' ? 'Not connected' : 'Not loaded';
-      row.innerHTML = `<input type="checkbox" role="switch" id="${id}"${S.layers[k] ? ' checked' : ''}${empty ? ' disabled' : ''}><i style="background:${color}"></i><span>${esc(name)}</span><b>${empty ? why : count != null ? Number(count).toLocaleString('en') : ''}</b>`;
-      row.firstChild.addEventListener('change', (e) => { S.layers[k] = e.target.checked; S.satT = 0; if (k === 'starlink' && e.target.checked) loadStarlink(); if (k === 'packEvents') renderEvents(); S.dirty = true; });
+      const note = empty ? why : typeof count === 'string' ? count : count != null ? Number(count).toLocaleString('en') : '';
+      row.innerHTML = `<input type="checkbox" role="switch" id="${id}"${S.layers[k] ? ' checked' : ''}${empty ? ' disabled' : ''}><i style="background:${color}"></i><span>${esc(name)}</span><b${group === 'Live data' ? ` id="lc-${k}"` : ''}>${esc(note)}</b>`;
+      row.firstChild.addEventListener('change', (e) => {
+        S.layers[k] = e.target.checked; S.satT = 0; if (k === 'starlink' && e.target.checked) loadStarlink(); if (k === 'packEvents') renderEvents();
+        if (!e.target.checked && S.selected?.kind === { aircraft: 'aircraft', quakes: 'quake' }[k]) select(null);
+        S.dirty = true;
+      });
       list.append(row);
     }
     if (group === 'True shape') {
@@ -1126,6 +1258,11 @@ function renderLayers() {
       sc.querySelector('select').addEventListener('change', (e) => { S.shape.mode = e.target.value; S.dirty = true; });
       const note = document.createElement('p'); note.className = 'lg-note'; note.textContent = 'WGS84 ellipsoid with the EGM96 geoid. Exaggerated shapes show the true-size sphere as a dashed line.';
       list.append(sc, note);
+    }
+    if (group === 'Live data') {
+      const note = document.createElement('p'); note.className = 'lg-note';
+      note.textContent = 'Off until you turn them on. Your browser then asks adsb.lol (aircraft, at most every 30 seconds, once the Earth fills the view and the clock is live) and the USGS (earthquakes of magnitude 2.5 and above, every 5 minutes) directly, and stops when the layer is off or this tab is hidden. Military, privacy-listed and anonymous aircraft are left out.';
+      list.append(note);
     }
     if (group === 'Earth care') { const ul = document.createElement('ul'); ul.id = 'care-list'; ul.className = 'care-list'; const sc = document.createElement('label'); sc.className = 'lr sc'; sc.innerHTML = '<span>Projection scenario</span>'; sc.append($('scenario')); list.append(sc, ul); }
     sec.append(head, list); box.append(sec);
@@ -1160,7 +1297,8 @@ canvas.addEventListener('pointerup', (e) => {
   pointers.delete(e.pointerId);
   if (drag && !drag.moved) {
     const r = canvas.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; let best = null, bd = 1e9;
-    for (const p of S.picks) { const d = Math.hypot(p.x - x, p.y - y); if (d < p.r + 6 && d < bd) { bd = d; best = p.obj; } }
+    // Small marks first (aircraft, satellites, stars); a large disc such as a close Earth only when none is under the pointer.
+    for (const big of [false, true]) { if (best) break; for (const p of S.picks) { if ((p.r > 40) !== big) continue; const d = Math.hypot(p.x - x, p.y - y); if (d < p.r + 6 && d < bd) { bd = d; best = p.obj; } } }
     select(best);
   }
   if (!pointers.size) drag = null;
@@ -1168,7 +1306,7 @@ canvas.addEventListener('pointerup', (e) => {
 canvas.addEventListener('pointercancel', (e) => { pointers.delete(e.pointerId); if (!pointers.size) drag = null; });
 function zoomBy(d) {
   anim = null;
-  if (S.mode === 'space') S.space.logS = Math.max(-3.75, Math.min(9.6, S.space.logS + d * 1.2));
+  if (S.mode === 'space') S.space.logS = Math.max(MIN_LOGS, Math.min(9.6, S.space.logS + d * 1.2));
   else S.sky.fov = Math.max(10, Math.min(150, S.sky.fov * Math.exp(d)));
   syncZoom(); S.dirty = true;
 }
@@ -1318,11 +1456,12 @@ function frame(now) {
   requestAnimationFrame(frame);
   if (document.hidden || S.flightOpen) { drewLast = false; return; }
   const gap = now - lastRaf; lastRaf = now;
+  if (!S.gated) { const t = Date.now(); LIVE.air.tick(t, S.layers.aircraft ? LIVE.airWant : null); LIVE.quakes.tick(t, S.layers.quakes && LIVE.quakeOn ? USGS.url : null); }
   if (anim) { const p = Math.max(0, Math.min(1, (now - anim.t0) / anim.d)), q = p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2; S.space.logS = anim.from + (anim.to - anim.from) * q; if (p >= 1) { anim = null; syncZoom(); } S.dirty = true; }
   const due = (!clock.paused && (clock.rate !== 1 ? now - lastDraw > 33 : now - lastDraw > 1000)) || (twinkleOn() && now - lastDraw > G.set.twinkleMs);
   if (!S.dirty && !due) { drewLast = false; return; }
   const t0 = performance.now(), continuous = drewLast && S.dirty; bloomed = false;
-  lastDraw = now; updateAstro(clock.t); S.picks = [];
+  lastDraw = now; updateAstro(clock.t); S.picks = []; F.hints = []; LIVE.airWant = null; LIVE.quakeOn = false;
   const { w, h } = size(); ctx.clearRect(0, 0, w, h);
   if (S.mode === 'space') drawSpace(); else drawSky();
   applyBloom();
@@ -1332,7 +1471,8 @@ function frame(now) {
     const tw = hctx.measureText(text).width; ctx.globalAlpha = 1;
     labelBox(w - tw - 22, h - 30, tw + 14, 20);
     label(text, w - tw - 15, h - 16, '#e8ecf8', hctx.font, 0, 0);
-    if (!F.satOn && S.sats.size) label(`Satellites show within ${SAT_DAYS} days of their orbital data.`, 16, h - 16, '#9aa3c7', '500 12px Inter, system-ui, sans-serif', 0, 0);
+    if (!F.satOn && S.sats.size) F.hints.unshift(`Satellites show within ${SAT_DAYS} days of their orbital data.`);
+    F.hints.forEach((hint, i) => label(hint, 16, h - 16 - i * 18, '#9aa3c7', '500 12px Inter, system-ui, sans-serif', 0, 0));
   }
   flushLabels();
   // Frame cost for the governor: the drawing time, or the time between frames when drawing every frame and frames are being dropped.

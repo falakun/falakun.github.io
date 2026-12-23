@@ -19,7 +19,8 @@
 - **Light planner.** Sunrise, sunset, golden hour, the Hijri date, prayer times and the qibla for a place, with CSV and calendar exports.
 - **Fly.** A rocket game with five missions, loaded only when it is opened.
 - **Spacecraft and aircraft in 3D.** Twelve small models (the ISS, Hubble, Webb, navigation, relay and flat-panel satellites, Gemini, Saturn V, the Apollo Lunar Module, Opportunity, an astronaut and NASA's Global Hawk aircraft), mostly from NASA 3D Resources. Selecting the ISS, Hubble or a navigation satellite shows its model turning in the info card; 3D models, at the foot of the Layers panel, opens them all; Fly's start sheet shows Saturn V. three.js and the models load only when one is first shown.
-- **Data.** Satellite orbits (navigation, Starlink, and the ISS, Tiangong and Hubble) and Earth care series refreshed by scheduled workflows; a star's classical names and the day's Hijri date, prayer times and qibla fetched one item at a time from the private Falakun data service.
+- **Live data layers.** Off until turned on in Layers > Live data. *Aircraft (live)* shows aircraft within 250 nautical miles of the point under the middle of the view, from adsb.lol, once you zoom in until the Earth fills the screen and the clock is at the live time; each is an airliner outline turned to its track and coloured by height, and tapping one shows its callsign, type, height and speed. *Earthquakes, past day* marks magnitude 2.5 and larger earthquakes from the USGS, sized by magnitude, with a link to each USGS event page. Your browser asks those services directly, only while a layer is on and the tab is open. See [docs/LIVE-DATA.md](docs/LIVE-DATA.md).
+- **Data.** Satellite orbits (navigation, Starlink, and the ISS, Tiangong and Hubble; each group has its own switch under Layers > Satellites) and Earth care series refreshed by scheduled workflows; a star's classical names and the day's Hijri date, prayer times and qibla fetched one item at a time from the private Falakun data service.
 
 ## Layout
 
@@ -27,6 +28,7 @@ The Falakun live view, served at https://falakun.pages.dev/ (the old address htt
 
 - `index.html`, `css/`, `js/`: the page. Positions are computed in the browser.
 - `js/model-view.js`, `vendor/three/`, `assets/models/`: the spacecraft and aircraft models and their viewer, loaded on first use; `assets/models/index.json` lists each model's source, licence and sha256.
+- `js/live.js`: the live aircraft (adsb.lol) and earthquake (USGS) layers: request rules, privacy filter and parsers, checked by `tests/live.test.js` on small fixtures.
 - `js/flight/`, `css/flight.css`: the flight game behind the Fly button, loaded only when it is pressed (keyboard, gamepad and touch controls; five missions).
 - `data/`: stars, land outlines, satellite orbital elements (refreshed every six hours by the Orbital data workflow) and Earth care series (refreshed monthly by the Earth care data workflow).
 - `packs/`: the data pack index the page reads. The format is in [docs/PACKS.md](docs/PACKS.md).

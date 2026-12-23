@@ -34,6 +34,8 @@ export const SOURCES = {
   celestrak: { title: 'CelesTrak GP orbital elements', url: 'https://celestrak.org/' },
   hyg: { title: 'HYG Database v4.1 (Astronexus), CC BY-SA 4.0', url: 'https://github.com/astronexus/HYG-Database' },
   ephemeris: { title: 'Astronomy Engine (VSOP87 and ELP based ephemeris)', url: 'https://github.com/cosinekitty/astronomy' },
+  adsblol: { title: 'Aircraft positions: adsb.lol contributors, ODbL', url: 'https://adsb.lol/' },
+  usgs: { title: 'Earthquakes: USGS', url: 'https://earthquake.usgs.gov/earthquakes/feed/' },
 };
 
 /** Galactic -> ICRS/J2000 equatorial matrix A_G, r_eq = A_G r_gal (Hipparcos catalogue, ESA 1997, vol. 1, sec. 1.5.3). */
