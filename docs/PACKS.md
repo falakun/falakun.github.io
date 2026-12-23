@@ -7,7 +7,7 @@ The page reads packs and shows them. It does not write packs, and it does not ad
 ## Where the page looks
 
 1. The page loads a **pack index** from `packs/index.json` in this repository.
-2. A different index can be given in the address: `https://falakun.github.io/?packs=<index URL>`. The URL must be `https://` (or a path on this site), and the server that hosts it must allow cross-origin reads (`Access-Control-Allow-Origin`) when it is on another domain.
+2. A different index can be given in the address: `https://falakun.pages.dev/?packs=<index URL>`. The URL must be `https://` (or a path on this site), and the server that hosts it must allow cross-origin reads (`Access-Control-Allow-Origin`) when it is on another domain.
 3. Pack URLs inside an index are resolved relative to the index, so an index and its packs can sit together in one folder or repository.
 
 While no pack is connected, the Data packs group in the Layers panel reads "Not connected" and nothing else changes.

@@ -7,7 +7,7 @@
 <p align="center"><strong>A live planetarium from real data: the sky, the Solar System, Earth and the Milky Way.</strong></p>
 
 <p align="center">
-  <a href="https://falakun.github.io/">falakun.github.io</a> · <code>falakun/falakun.github.io</code> · Proprietary
+  <a href="https://falakun.pages.dev/">falakun.pages.dev</a> · <code>falakun/falakun.github.io</code> · Proprietary
 </p>
 
 ---
@@ -23,7 +23,7 @@
 
 ## Layout
 
-The Falakun live view, served by GitHub Pages at https://falakun.github.io/: the Milky Way, nearby stars, the Solar System, the Earth and its satellites, and the sky from a place on Earth, on one clock.
+The Falakun live view, served at https://falakun.pages.dev/ (the old address https://falakun.github.io/ forwards there): the Milky Way, nearby stars, the Solar System, the Earth and its satellites, and the sky from a place on Earth, on one clock.
 
 - `index.html`, `css/`, `js/`: the page. Positions are computed in the browser.
 - `js/model-view.js`, `vendor/three/`, `assets/models/`: the spacecraft models and their viewer, loaded on first use; `assets/models/index.json` lists each model's source, licence and sha256.
