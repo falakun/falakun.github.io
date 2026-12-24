@@ -23,7 +23,7 @@ import { encodePng } from './png.js';
 
 export const SOURCE = {
   name: 'NOAA NCEI ETOPO 2022 Global Relief Model, 60 arc-second ice surface (ETOPO_2022_v1_60s_N90W180_surface.tif)',
-  url: process.env.ETOPO_URL || 'https://www.ngdc.noaa.gov/thredds/fileServer/global/ETOPO2022/60s/60s_surface_elev_gtif/ETOPO_2022_v1_60s_N90W180_surface.tif',
+  url: process.env.ETOPO_URL || 'https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO2022/data/60s/60s_surface_elev_gtif/ETOPO_2022_v1_60s_N90W180_surface.tif',
   doi: '10.25921/fd45-gt74',
   citation: 'NOAA National Centers for Environmental Information. 2022: ETOPO 2022 15 Arc-Second Global Relief Model. NOAA National Centers for Environmental Information. https://doi.org/10.25921/fd45-gt74',
   licence: 'Public domain (US Government work, NOAA NCEI)',
