@@ -1,11 +1,17 @@
 {
- "source": "NOAA ETOPO1 Global Relief Model, via NOAA CoastWatch ERDDAP (etopo180)",
- "licence": "Public domain (NOAA)",
+ "source": "NOAA NCEI ETOPO 2022 Global Relief Model, 60 arc-second ice surface (ETOPO_2022_v1_60s_N90W180_surface.tif)",
+ "url": "https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO2022/data/60s/60s_surface_elev_gtif/ETOPO_2022_v1_60s_N90W180_surface.tif",
+ "doi": "10.25921/fd45-gt74",
+ "citation": "NOAA National Centers for Environmental Information. 2022: ETOPO 2022 15 Arc-Second Global Relief Model. NOAA National Centers for Environmental Information. https://doi.org/10.25921/fd45-gt74",
+ "licence": "Public domain (US Government work, NOAA NCEI)",
  "width": 1441,
  "height": 721,
  "step_deg": 0.25,
  "origin": "90N, 180W",
+ "method": "area-weighted mean of the 21600 x 10800 source cells (60 arc-seconds) under each 0.25-degree window centred on the grid point",
  "encoding": "(red * 256 + green) - 11000 = metres",
- "min_m": -10750.0,
- "max_m": 6407.0
+ "min_m": -9753,
+ "max_m": 5990,
+ "source_min_m": -10752,
+ "source_max_m": 8157
 }
